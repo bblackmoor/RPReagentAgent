@@ -1,0 +1,10 @@
+## Interface: 120107
+## Title: ReagentBank
+## Notes: Manage reagents in bank and warbank with expansion and trade goods filtering
+## Author: Lil_Shorty
+## Version: 2.2.11
+## SavedVariables: ReagentBankTrackerDB
+## SavedVariablesPerCharacter: ReagentBankDB
+
+Core.lua
+GUI.lua
