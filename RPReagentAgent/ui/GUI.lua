@@ -1,5 +1,16 @@
 RPReagentAgentGUI = {}
 
+local Controller = RPReagentAgent.Controller
+local Theme = RPReagentAgent.Theme
+local Widgets = RPReagentAgent.Widgets
+local CreateModernDropdown = Widgets.CreateModernDropdown
+local CreateModernButton = Widgets.CreateModernButton
+local CreateSmallButton = Widgets.CreateSmallButton
+local GetAllToonsWithProfessions = Controller.GetAllToonsWithProfessions
+local GetProfessionsForToon = Controller.GetProfessionsForToon
+Controller.AttachView(RPReagentAgentGUI)
+
+
 local mainFrame = CreateFrame("Frame", "RPReagentAgentMainFrame", UIParent, "BackdropTemplate")
 mainFrame:SetSize(420, 820)
 mainFrame:SetPoint("CENTER")
@@ -12,32 +23,36 @@ mainFrame:SetFrameStrata("HIGH")
 mainFrame:SetFrameLevel(100)
 mainFrame:Hide()
 
+function RPReagentAgentGUI.IsShown()
+    return mainFrame:IsShown()
+end
+
 -- Add to ESC key handler
 table.insert(UISpecialFrames, "RPReagentAgentMainFrame")
 
 -- Modern dark backdrop
 mainFrame:SetBackdrop({
-    bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark",
-    edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+    bgFile = Theme.Textures.DialogDark,
+    edgeFile = Theme.Textures.TooltipBorder,
     tile = true,
     tileSize = 32,
     edgeSize = 16,
     insets = { left = 4, right = 4, top = 4, bottom = 4 }
 })
-mainFrame:SetBackdropColor(0.05, 0.05, 0.05, 0.95)
-mainFrame:SetBackdropBorderColor(0, 0.8, 1, 1)
+mainFrame:SetBackdropColor(unpack(Theme.Colors.WindowFill))
+mainFrame:SetBackdropBorderColor(unpack(Theme.Colors.WindowBorder))
 
 -- Logo icon
 local logoIcon = mainFrame:CreateTexture(nil, "ARTWORK")
-logoIcon:SetTexture("Interface\\AddOns\\RPReagentAgent\\media\\RBM_64x64_transparent")
+logoIcon:SetTexture(Theme.Textures.AddonIcon)
 logoIcon:SetSize(32, 32)
 logoIcon:SetPoint("TOP", mainFrame, "TOP", -110, -12)
 
 -- Title text directly on main frame
 local title = mainFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 title:SetPoint("TOP", mainFrame, "TOP", 10, -19)
-title:SetText("|cFF00D4FFRP Reagent Agent|r")
-title:SetFont("Fonts\\FRIZQT__.TTF", 18, "OUTLINE")
+title:SetText(Theme.MarkupText("@{Accent}@RP Reagent Agent|r"))
+title:SetFont(Theme.Font, Theme.Sizes.Title, "OUTLINE")
 
 -- Close button
 local closeBtn = CreateFrame("Button", nil, mainFrame)
@@ -50,50 +65,10 @@ closeBtn:SetScript("OnClick", function() mainFrame:Hide() end)
 
 -- Tab system
 local currentTab = "Filters"
-
 local function CreateTab(parent, text, position, onClick)
-    local tab = CreateFrame("Button", nil, parent, "BackdropTemplate")
-    tab:SetSize(100, 30)
-    -- Center tabs: 3 tabs * 100px + 2 gaps * 10px = 320px total width
-    -- Start at center minus half total width, then add position offset
-    local startOffset = -160 -- Half of 320px
-    tab:SetPoint("TOP", parent, "TOP", startOffset + (position * 110) + 50, -50)
-    tab:SetBackdrop({
-        bgFile = "Interface\\Buttons\\WHITE8X8",
-        edgeFile = "Interface\\Buttons\\WHITE8X8",
-        tile = false,
-        edgeSize = 2,
-        insets = { left = 0, right = 0, top = 0, bottom = 0 }
-    })
-    
-    local tabText = tab:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    tabText:SetPoint("CENTER")
-    tabText:SetText(text)
-    tabText:SetFont("Fonts\\FRIZQT__.TTF", 12, "OUTLINE")
-    
-    tab.UpdateAppearance = function(self, isActive)
-        if isActive then
-            self:SetBackdropColor(0.0, 0.53, 1.0, 0.5)
-            self:SetBackdropBorderColor(0.0, 0.53, 1.0, 1.0)
-            tabText:SetTextColor(1, 1, 1)
-        else
-            self:SetBackdropColor(0.1, 0.1, 0.1, 0.5)
-            self:SetBackdropBorderColor(0.3, 0.3, 0.3, 0.8)
-            tabText:SetTextColor(0.7, 0.7, 0.7)
-        end
-    end
-    
-    tab:SetScript("OnClick", onClick)
-    tab:SetScript("OnEnter", function(self)
-        if currentTab ~= text then
-            self:SetBackdropColor(0.2, 0.2, 0.2, 0.5)
-        end
+    return Widgets.CreateTab(parent, text, position, onClick, function()
+        return currentTab == text
     end)
-    tab:SetScript("OnLeave", function(self)
-        self:UpdateAppearance(currentTab == text)
-    end)
-    
-    return tab
 end
 
 -- Create tab containers
@@ -130,57 +105,14 @@ local function LoadSavedExpansion()
         RPReagentAgentTrackerDB.recipeSettings[characterName] = {}
     end
     selectedRecipeExpansion = RPReagentAgentTrackerDB.recipeSettings[characterName].selectedExpansion or "Classic"
-    
+
     -- Update dropdown text to match loaded expansion
     if recipeExpansionDropdown and recipeExpansionDropdown.selectedText then
         local displayName = RPReagentAgent.ExpansionData[selectedRecipeExpansion].name
         recipeExpansionDropdown.selectedText:SetText(displayName)
     end
-    
+
     expansionLoaded = true
-end
-
--- Forward declare CreateModernDropdown (defined later in the file)
-local CreateModernDropdown
-
--- Function to get all toons with scanned professions
-local function GetAllToonsWithProfessions()
-    local toons = {}
-    if RPReagentAgentTrackerDB and RPReagentAgentTrackerDB.characterRecipes then
-        for characterName, _ in pairs(RPReagentAgentTrackerDB.characterRecipes) do
-            table.insert(toons, {text = characterName, value = characterName})
-        end
-    end
-    -- Always include current character
-    local currentToon = UnitName("player") .. "-" .. GetRealmName()
-    local found = false
-    for _, toon in ipairs(toons) do
-        if toon.value == currentToon then
-            found = true
-            break
-        end
-    end
-    if not found then
-        table.insert(toons, {text = currentToon, value = currentToon})
-    end
-    table.sort(toons, function(a, b) return a.text < b.text end)
-    return toons
-end
-
--- Function to get professions for a specific character
-local function GetProfessionsForToon(characterName)
-    local professions = {{text = "Select Profession", value = "Select Profession"}}
-    if RPReagentAgentTrackerDB and RPReagentAgentTrackerDB.characterRecipes and RPReagentAgentTrackerDB.characterRecipes[characterName] then
-        for profName, _ in pairs(RPReagentAgentTrackerDB.characterRecipes[characterName]) do
-            table.insert(professions, {text = profName, value = profName})
-        end
-    end
-    table.sort(professions, function(a, b) 
-        if a.value == "Select Profession" then return true end
-        if b.value == "Select Profession" then return false end
-        return a.text < b.text 
-    end)
-    return professions
 end
 
 -- Tab buttons
@@ -204,14 +136,14 @@ recipesTab = CreateTab(mainFrame, "Recipes", 1, function()
     filtersTab:UpdateAppearance(false)
     recipesTab:UpdateAppearance(true)
     trackerTab:UpdateAppearance(false)
-    
+
     -- Clear the toon dropdown container completely
     local children = {toonDropdownContainer:GetChildren()}
     for _, child in ipairs(children) do
         child:Hide()
         child:SetParent(nil)
     end
-    
+
     -- Recreate toon dropdown with latest character list
     local currentToon = UnitName("player") .. "-" .. GetRealmName()
     local toonsList = GetAllToonsWithProfessions()
@@ -223,12 +155,12 @@ recipesTab = CreateTab(mainFrame, "Recipes", 1, function()
         local professions = GetProfessionsForToon(value)
         if #professions > 0 then
             professionRecipesOptions = professions
-            
+
             -- Reset to "Select Profession" when switching toons
             if professionRecipesDropdown and professionRecipesDropdown.selectedText then
                 professionRecipesDropdown.selectedText:SetText("Select Profession")
             end
-            
+
             -- Clear recipe list
             RPReagentAgentGUI.PopulateRecipeList(nil)
         else
@@ -261,199 +193,11 @@ local selectedProfession = "All"
 local excludedProfessions = {}  -- Table to store multiple excluded professions
 local selectedBankType = "Both"
 
--- Modern dropdown creator
-CreateModernDropdown = function(parent, label, options, defaultValue, onSelect)
-    local container = CreateFrame("Frame", nil, parent)
-    container:SetSize(320, 60)
-    
-    local labelText = container:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    labelText:SetPoint("TOP", container, "TOP", 0, 0)
-    labelText:SetText(label)
-    labelText:SetFont("Fonts\\FRIZQT__.TTF", 12)
-    
-    local dropdown = CreateFrame("Button", nil, container, "BackdropTemplate")
-    dropdown:SetSize(320, 35)
-    dropdown:SetPoint("TOP", labelText, "BOTTOM", 0, -5)
-    dropdown:SetBackdrop({
-        bgFile = "Interface\\Buttons\\WHITE8X8",
-        edgeFile = "Interface\\Buttons\\WHITE8X8",
-        tile = false,
-        edgeSize = 2,
-        insets = { left = 0, right = 0, top = 0, bottom = 0 }
-    })
-    dropdown:SetBackdropColor(0.1, 0.1, 0.1, 0.9)
-    dropdown:SetBackdropBorderColor(0.3, 0.3, 0.3, 1)
-    
-    local selectedText = dropdown:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    selectedText:SetPoint("LEFT", dropdown, "LEFT", 10, 0)
-    selectedText:SetText(defaultValue)
-    selectedText:SetFont("Fonts\\FRIZQT__.TTF", 12)
-    
-    local arrow = dropdown:CreateTexture(nil, "OVERLAY")
-    arrow:SetSize(24, 24)
-    arrow:SetPoint("RIGHT", dropdown, "RIGHT", -10, 0)
-    arrow:SetTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up")
-    
-    local menu = CreateFrame("Frame", nil, dropdown, "BackdropTemplate")
-    local menuHeight = math.min(200, #options * 25 + 10)
-    menu:SetSize(320, menuHeight)
-    menu:SetPoint("TOP", dropdown, "BOTTOM", 0, -2)
-    menu:SetBackdrop({
-        bgFile = "Interface\\Buttons\\WHITE8X8",
-        edgeFile = "Interface\\Buttons\\WHITE8X8",
-        tile = false,
-        edgeSize = 2,
-        insets = { left = 0, right = 0, top = 0, bottom = 0 }
-    })
-    menu:SetBackdropColor(0.05, 0.05, 0.05, 0.95)
-    menu:SetBackdropBorderColor(0.3, 0.3, 0.3, 1)
-    menu:SetFrameStrata("DIALOG")
-    menu:Hide()
-    
-    local needsScrollbar = (#options * 25) > (menuHeight - 10)
-    
-    local scrollFrame = CreateFrame("ScrollFrame", nil, menu)
-    scrollFrame:SetPoint("TOPLEFT", 5, -5)
-    scrollFrame:SetPoint("BOTTOMRIGHT", needsScrollbar and -25 or -5, 5)
-    
-    local scrollChild = CreateFrame("Frame", nil, scrollFrame)
-    scrollFrame:SetScrollChild(scrollChild)
-    scrollChild:SetSize(needsScrollbar and 280 or 300, #options * 25)
-    
-    -- Scrollbar (only if needed)
-    if needsScrollbar then
-        local scrollBar = CreateFrame("Slider", nil, scrollFrame, "BackdropTemplate")
-        scrollBar:SetPoint("TOPRIGHT", menu, "TOPRIGHT", -5, -5)
-        scrollBar:SetPoint("BOTTOMRIGHT", menu, "BOTTOMRIGHT", -5, 5)
-        scrollBar:SetWidth(16)
-        scrollBar:SetBackdrop({
-            bgFile = "Interface\\Buttons\\WHITE8X8",
-            edgeFile = "Interface\\Buttons\\WHITE8X8",
-            tile = false,
-            edgeSize = 2,
-            insets = { left = 0, right = 0, top = 0, bottom = 0 }
-        })
-        scrollBar:SetBackdropColor(0.1, 0.1, 0.1, 0.8)
-        scrollBar:SetBackdropBorderColor(0.3, 0.3, 0.3, 1)
-        scrollBar:SetOrientation("VERTICAL")
-        scrollBar:SetValueStep(1)
-        scrollBar:SetObeyStepOnDrag(true)
-        
-        local thumb = scrollBar:CreateTexture(nil, "OVERLAY")
-        thumb:SetTexture("Interface\\Buttons\\WHITE8X8")
-        thumb:SetSize(14, 40)
-        thumb:SetVertexColor(0.3, 0.3, 0.3, 1)
-        scrollBar:SetThumbTexture(thumb)
-        
-        local maxScroll = math.max(0, (#options * 25) - (menuHeight - 10))
-        scrollBar:SetMinMaxValues(0, maxScroll)
-        scrollBar:SetValue(0)
-        
-        scrollBar:SetScript("OnValueChanged", function(self, value)
-            scrollFrame:SetVerticalScroll(value)
-        end)
-        
-        scrollFrame:SetScript("OnMouseWheel", function(self, delta)
-            local current = scrollBar:GetValue()
-            local newValue = current - (delta * 25)
-            newValue = math.max(0, math.min(maxScroll, newValue))
-            scrollBar:SetValue(newValue)
-        end)
-        scrollFrame:EnableMouseWheel(true)
-    end
-    
-    -- Store reference for later use
-    container.scrollChild = scrollChild
-    container.menu = menu
-    container.options = options
-    container.onSelect = onSelect
-    
-    for i, option in ipairs(options) do
-        local btn = CreateFrame("Button", nil, scrollChild, "BackdropTemplate")
-        btn:SetSize(300, 25)
-        btn:SetPoint("TOPLEFT", 0, -(i-1) * 25)
-        btn:SetBackdrop({
-            bgFile = "Interface\\Buttons\\WHITE8X8",
-            edgeFile = nil,
-            tile = false
-        })
-        btn:SetBackdropColor(0, 0, 0, 0)
-        
-        local btnText = btn:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        btnText:SetPoint("LEFT", btn, "LEFT", 10, 0)
-        btnText:SetText(option.text)
-        btnText:SetFont("Fonts\\FRIZQT__.TTF", 11)
-        
-        btn:SetScript("OnEnter", function(self)
-            self:SetBackdropColor(0.2, 0.5, 0.8, 0.5)
-        end)
-        btn:SetScript("OnLeave", function(self)
-            self:SetBackdropColor(0, 0, 0, 0)
-        end)
-        btn:SetScript("OnClick", function(self)
-            selectedText:SetText(option.text)
-            onSelect(option.value)
-            menu:Hide()
-        end)
-    end
-    
-    dropdown:SetScript("OnClick", function()
-        if menu:IsShown() then
-            menu:Hide()
-        else
-            menu:Show()
-        end
-    end)
-    
-    dropdown:SetScript("OnEnter", function(self)
-        self:SetBackdropBorderColor(0.5, 0.5, 0.5, 1)
-    end)
-    dropdown:SetScript("OnLeave", function(self)
-        self:SetBackdropBorderColor(0.3, 0.3, 0.3, 1)
-    end)
-    
-    -- Store reference to selectedText for external updates
-    container.selectedText = selectedText
-    
-    return container
-end
-
--- Modern styled buttons
-local function CreateModernButton(parent, text, color, width, height)
-    local btn = CreateFrame("Button", nil, parent, "BackdropTemplate")
-    btn:SetSize(width or 320, height or 45)
-    btn:SetBackdrop({
-        bgFile = "Interface\\Buttons\\WHITE8X8",
-        edgeFile = "Interface\\Buttons\\WHITE8X8",
-        tile = false,
-        edgeSize = 2,
-        insets = { left = 0, right = 0, top = 0, bottom = 0 }
-    })
-    btn:SetBackdropColor(color.r, color.g, color.b, 0.3)
-    btn:SetBackdropBorderColor(color.r, color.g, color.b, 0.8)
-    
-    local btnText = btn:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    btnText:SetPoint("CENTER")
-    btnText:SetText(text)
-    btnText:SetFont("Fonts\\FRIZQT__.TTF", 14, "OUTLINE")
-    
-    btn:SetScript("OnEnter", function(self)
-        self:SetBackdropColor(color.r, color.g, color.b, 0.5)
-        self:SetBackdropBorderColor(color.r + 0.2, color.g + 0.2, color.b + 0.2, 1)
-    end)
-    btn:SetScript("OnLeave", function(self)
-        self:SetBackdropColor(color.r, color.g, color.b, 0.3)
-        self:SetBackdropBorderColor(color.r, color.g, color.b, 0.8)
-    end)
-    
-    return btn
-end
-
 -- Expansion checkboxes
 local expansionLabel = filtersContainer:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 expansionLabel:SetPoint("TOP", filtersContainer, "TOP", -120, -10)
-expansionLabel:SetText("|cFF00D4FFExpansions:|r")
-expansionLabel:SetFont("Fonts\\FRIZQT__.TTF", 12)
+expansionLabel:SetText(Theme.MarkupText("@{Accent}@Expansions:|r"))
+expansionLabel:SetFont(Theme.Font, Theme.Sizes.Body)
 
 local expansionCheckboxContainer = CreateFrame("Frame", nil, filtersContainer)
 expansionCheckboxContainer:SetSize(320, 150)
@@ -480,24 +224,24 @@ for i, exp in ipairs(expansionList) do
     checkbox:SetSize(20, 20)
     checkbox:SetPoint("TOPLEFT", expansionCheckboxContainer, "TOPLEFT", col * 160, -row * 25)
     checkbox.expKey = exp.key
-    
+
     -- Load saved state
     if selectedExpansions[exp.key] then
         checkbox:SetChecked(true)
     end
-    
+
     checkbox:SetScript("OnClick", function(self)
         selectedExpansions[self.expKey] = self:GetChecked() or nil
         RPReagentAgentDB.selectedExpansions = selectedExpansions
     end)
-    
+
     local label = expansionCheckboxContainer:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     label:SetPoint("LEFT", checkbox, "RIGHT", 5, 0)
     label:SetText(exp.name)
-    label:SetFont("Fonts\\FRIZQT__.TTF", 11)
-    
+    label:SetFont(Theme.Font, Theme.Sizes.Label)
+
     table.insert(expansionCheckboxes, checkbox)
-    
+
     col = col + 1
     if col >= 2 then
         col = 0
@@ -506,7 +250,7 @@ for i, exp in ipairs(expansionList) do
 end
 
 -- Expansion Select All / Deselect All buttons
-local expSelectAllButton = CreateModernButton(filtersContainer, "Select All", {r=0.2, g=0.6, b=0.2})
+local expSelectAllButton = CreateModernButton(filtersContainer, "Select All", Theme.Actions.Positive)
 expSelectAllButton:SetSize(80, 22)
 expSelectAllButton:SetPoint("LEFT", expansionLabel, "RIGHT", 10, 0)
 expSelectAllButton:SetScript("OnClick", function()
@@ -517,7 +261,7 @@ expSelectAllButton:SetScript("OnClick", function()
     RPReagentAgentDB.selectedExpansions = selectedExpansions
 end)
 
-local expDeselectAllButton = CreateModernButton(filtersContainer, "Deselect All", {r=0.8, g=0.2, b=0.2})
+local expDeselectAllButton = CreateModernButton(filtersContainer, "Deselect All", Theme.Actions.Destructive)
 expDeselectAllButton:SetSize(90, 22)
 expDeselectAllButton:SetPoint("LEFT", expSelectAllButton, "RIGHT", 5, 0)
 expDeselectAllButton:SetScript("OnClick", function()
@@ -531,8 +275,8 @@ end)
 -- Trade Goods checkboxes
 local excludeProfessionLabel = filtersContainer:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 excludeProfessionLabel:SetPoint("TOP", expansionCheckboxContainer, "BOTTOM", -120, -10)
-excludeProfessionLabel:SetText("|cFF00D4FFTrade Goods:|r")
-excludeProfessionLabel:SetFont("Fonts\\FRIZQT__.TTF", 12)
+excludeProfessionLabel:SetText(Theme.MarkupText("@{Accent}@Trade Goods:|r"))
+excludeProfessionLabel:SetFont(Theme.Font, Theme.Sizes.Body)
 
 local excludeCheckboxContainer = CreateFrame("Frame", nil, filtersContainer)
 excludeCheckboxContainer:SetSize(320, 120)
@@ -561,24 +305,24 @@ for i, prof in ipairs(professionList) do
     checkbox:SetSize(20, 20)
     checkbox:SetPoint("TOPLEFT", excludeCheckboxContainer, "TOPLEFT", col * 160, -row * 25)
     checkbox.profKey = prof.key  -- Store the key with the checkbox
-    
+
     -- Load saved state
     if excludedProfessions[prof.key] then
         checkbox:SetChecked(true)
     end
-    
+
     checkbox:SetScript("OnClick", function(self)
         excludedProfessions[self.profKey] = self:GetChecked() or nil
         RPReagentAgentDB.excludedProfessions = excludedProfessions
     end)
-    
+
     local label = excludeCheckboxContainer:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     label:SetPoint("LEFT", checkbox, "RIGHT", 5, 0)
     label:SetText(prof.name)
-    label:SetFont("Fonts\\FRIZQT__.TTF", 11)
-    
+    label:SetFont(Theme.Font, Theme.Sizes.Label)
+
     table.insert(excludeCheckboxes, checkbox)
-    
+
     col = col + 1
     if col >= 2 then
         col = 0
@@ -587,7 +331,7 @@ for i, prof in ipairs(professionList) do
 end
 
 -- Select All / Deselect All buttons (created after checkboxes so they can access the array)
-local selectAllButton = CreateModernButton(filtersContainer, "Select All", {r=0.2, g=0.6, b=0.2})
+local selectAllButton = CreateModernButton(filtersContainer, "Select All", Theme.Actions.Positive)
 selectAllButton:SetSize(80, 22)
 selectAllButton:SetPoint("LEFT", excludeProfessionLabel, "RIGHT", 10, 0)
 selectAllButton:SetScript("OnClick", function()
@@ -599,7 +343,7 @@ selectAllButton:SetScript("OnClick", function()
     RPReagentAgentDB.excludedProfessions = excludedProfessions
 end)
 
-local deselectAllButton = CreateModernButton(filtersContainer, "Deselect All", {r=0.8, g=0.2, b=0.2})
+local deselectAllButton = CreateModernButton(filtersContainer, "Deselect All", Theme.Actions.Destructive)
 deselectAllButton:SetSize(90, 22)
 deselectAllButton:SetPoint("LEFT", selectAllButton, "RIGHT", 5, 0)
 deselectAllButton:SetScript("OnClick", function()
@@ -655,7 +399,7 @@ autoOpenCheckbox:SetPoint("TOP", bankTypeDropdown, "BOTTOM", -80, -15)
 local autoOpenLabel = filtersContainer:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 autoOpenLabel:SetPoint("LEFT", autoOpenCheckbox, "RIGHT", 5, 0)
 autoOpenLabel:SetText("Auto-open with Bank")
-autoOpenLabel:SetFont("Fonts\\FRIZQT__.TTF", 11)
+autoOpenLabel:SetFont(Theme.Font, Theme.Sizes.Label)
 
 autoOpenCheckbox:SetScript("OnClick", function(self)
     if not RPReagentAgentTrackerDB then RPReagentAgentTrackerDB = {} end
@@ -668,50 +412,50 @@ loadFrame:RegisterEvent("ADDON_LOADED")
 loadFrame:SetScript("OnEvent", function(self, event, addonName)
     if addonName == "RPReagentAgent" then
         autoOpenCheckbox:SetChecked(RPReagentAgentTrackerDB and RPReagentAgentTrackerDB.autoOpen or false)
-        
+
         -- Load cached recipes (will show message if none cached)
         if RPReagentAgent and RPReagentAgent.LoadCachedRecipes then
             RPReagentAgent:LoadCachedRecipes()
         end
-        
+
         self:UnregisterEvent("ADDON_LOADED")
     end
 end)
 
-local depositButton = CreateModernButton(filtersContainer, "Deposit Reagents", {r=0.2, g=0.6, b=0.2})
+local depositButton = CreateModernButton(filtersContainer, "Deposit Reagents", Theme.Actions.Positive)
 depositButton:SetPoint("TOP", autoOpenCheckbox, "BOTTOM", 80, -27)
 depositButton:SetScript("OnClick", function()
-    RPReagentAgent:DepositReagents(selectedExpansions, selectedProfession, excludedProfessions, selectedBankType)
+    Controller.Deposit(selectedExpansions, selectedProfession, excludedProfessions, selectedBankType)
 end)
 
-local withdrawButton = CreateModernButton(filtersContainer, "Withdraw Reagents", {r=0.2, g=0.5, b=0.8})
+local withdrawButton = CreateModernButton(filtersContainer, "Withdraw Reagents", Theme.Actions.Withdraw)
 withdrawButton:SetPoint("TOP", depositButton, "BOTTOM", 0, -15)
 withdrawButton:SetScript("OnClick", function()
-    RPReagentAgent:WithdrawReagents(selectedExpansions, selectedProfession, excludedProfessions, selectedBankType)
+    Controller.Withdraw(selectedExpansions, selectedProfession, excludedProfessions, selectedBankType)
 end)
 
 local infoText = filtersContainer:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 infoText:SetPoint("BOTTOM", filtersContainer, "BOTTOM", 0, 20)
 infoText:SetWidth(340)
 infoText:SetJustifyH("CENTER")
-infoText:SetText("|cFF888888Bank or Warbank must be open to use this addon|r")
-infoText:SetFont("Fonts\\FRIZQT__.TTF", 11)
+infoText:SetText(Theme.MarkupText("@{Muted}@Bank or Warbank must be open to use this addon|r"))
+infoText:SetFont(Theme.Font, Theme.Sizes.Label)
 
 local cancelTransferButton = CreateFrame("Button", nil, mainFrame, "UIPanelButtonTemplate")
 cancelTransferButton:SetSize(62, 24)
 cancelTransferButton:SetPoint("TOPLEFT", mainFrame, "TOPLEFT", 9, -12)
 cancelTransferButton:SetText("Cancel")
-cancelTransferButton:SetScript("OnClick", function() RPReagentAgent:CancelTransfer() end)
+cancelTransferButton:SetScript("OnClick", function() Controller.CancelTransfer() end)
 cancelTransferButton:Hide()
 
-function RPReagentAgent.OnTransferProgress(active, message)
+function RPReagentAgentGUI.OnTransferProgress(active, message)
     if active then
         cancelTransferButton:Show()
-        title:SetText("|cFF00D4FFTransfer|r " .. (message:match("%d+/%d+") or ""))
+        title:SetText(Theme.MarkupText("@{Accent}@Transfer|r ") .. (message:match("%d+/%d+") or ""))
         infoText:SetText(message)
     else
         cancelTransferButton:Hide()
-        title:SetText("|cFF00D4FFRP Reagent Agent|r")
+        title:SetText(Theme.MarkupText("@{Accent}@RP Reagent Agent|r"))
         infoText:SetText(message)
     end
 end
@@ -753,19 +497,19 @@ local toonsList = GetAllToonsWithProfessions()
 RPReagentAgentGUI.toonDropdown = CreateModernDropdown(toonDropdownContainer, "Select a Toon:", toonsList, currentToon, function(value)
     selectedToon = value
     RPReagentAgentGUI.selectedToon = value  -- Update global reference
-    
+
     -- Update profession dropdown with selected toon's professions
     local professions = GetProfessionsForToon(value)
     if #professions > 0 then
         -- Update profession dropdown options
         professionRecipesOptions = professions
-        
+
         -- Load first profession for this toon
         local firstProf = professions[1].value
         if professionRecipesDropdown and professionRecipesDropdown.selectedText then
             professionRecipesDropdown.selectedText:SetText(firstProf)
         end
-        
+
         -- Load recipes for this toon and profession
         if RPReagentAgentTrackerDB and RPReagentAgentTrackerDB.characterRecipes and
            RPReagentAgentTrackerDB.characterRecipes[value] and
@@ -783,17 +527,17 @@ local professionRecipesDropdown = CreateModernDropdown(recipesContainer, "Profes
     selectedProfessionRecipes = value
     currentProfession = value
     RPReagentAgentGUI.currentProfession = value  -- Update global reference
-    
+
     -- If "Select Profession" is chosen, clear the recipe list
     if value == "Select Profession" then
         RPReagentAgentGUI.PopulateRecipeList(nil)
         return
     end
-    
+
     -- Save selected profession to persist between sessions
     if not RPReagentAgentDB then RPReagentAgentDB = {} end
     RPReagentAgentDB.lastViewedProfession = value
-    
+
     -- Load recipes for selected toon and profession
     if RPReagentAgentTrackerDB and RPReagentAgentTrackerDB.characterRecipes and
        RPReagentAgentTrackerDB.characterRecipes[RPReagentAgentGUI.selectedToon] and
@@ -812,22 +556,22 @@ RPReagentAgentGUI.PopulateRecipeList = function() end
 -- Function to load all cached professions
 function RPReagentAgentGUI.LoadAllProfessions(professionData)
     local currentToon = UnitName("player") .. "-" .. GetRealmName()
-    
+
     -- Update toon dropdown with all available toons
     if toonDropdown and toonDropdown.selectedText then
         local toons = GetAllToonsWithProfessions()
         -- Refresh dropdown (this is a simple approach, ideally we'd rebuild the menu)
     end
-    
+
     -- Load current character's professions from account-wide database
     local characterProfessions = {}
     if RPReagentAgentTrackerDB and RPReagentAgentTrackerDB.characterRecipes and
        RPReagentAgentTrackerDB.characterRecipes[currentToon] then
         characterProfessions = RPReagentAgentTrackerDB.characterRecipes[currentToon]
     end
-    
+
     cachedProfessions = characterProfessions
-    
+
     -- Don't auto-load any profession - let user select manually
     -- Keep dropdown on "Select Profession" by default
 end
@@ -841,7 +585,7 @@ showLearnedCheckbox:SetChecked(true)
 local showLearnedLabel = recipesContainer:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 showLearnedLabel:SetPoint("LEFT", showLearnedCheckbox, "RIGHT", 5, 0)
 showLearnedLabel:SetText("Learned Recipes")
-showLearnedLabel:SetFont("Fonts\\FRIZQT__.TTF", 12)
+showLearnedLabel:SetFont(Theme.Font, Theme.Sizes.Body)
 
 local showUnlearnedCheckbox = CreateFrame("CheckButton", nil, recipesContainer, "UICheckButtonTemplate")
 showUnlearnedCheckbox:SetSize(24, 24)
@@ -851,7 +595,7 @@ showUnlearnedCheckbox:SetChecked(true)
 local showUnlearnedLabel = recipesContainer:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 showUnlearnedLabel:SetPoint("LEFT", showUnlearnedCheckbox, "RIGHT", 5, 0)
 showUnlearnedLabel:SetText("Unlearned Recipes")
-showUnlearnedLabel:SetFont("Fonts\\FRIZQT__.TTF", 12)
+showUnlearnedLabel:SetFont(Theme.Font, Theme.Sizes.Body)
 
 local showCollectedCheckbox = CreateFrame("CheckButton", nil, recipesContainer, "UICheckButtonTemplate")
 showCollectedCheckbox:SetSize(24, 24)
@@ -861,7 +605,7 @@ showCollectedCheckbox:SetChecked(true)
 local showCollectedLabel = recipesContainer:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 showCollectedLabel:SetPoint("LEFT", showCollectedCheckbox, "RIGHT", 5, 0)
 showCollectedLabel:SetText("Collected")
-showCollectedLabel:SetFont("Fonts\\FRIZQT__.TTF", 12)
+showCollectedLabel:SetFont(Theme.Font, Theme.Sizes.Body)
 
 local showNotCollectedCheckbox = CreateFrame("CheckButton", nil, recipesContainer, "UICheckButtonTemplate")
 showNotCollectedCheckbox:SetSize(24, 24)
@@ -871,7 +615,7 @@ showNotCollectedCheckbox:SetChecked(true)
 local showNotCollectedLabel = recipesContainer:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 showNotCollectedLabel:SetPoint("LEFT", showNotCollectedCheckbox, "RIGHT", 5, 0)
 showNotCollectedLabel:SetText("Not Collected")
-showNotCollectedLabel:SetFont("Fonts\\FRIZQT__.TTF", 12)
+showNotCollectedLabel:SetFont(Theme.Font, Theme.Sizes.Body)
 
 local showSelectedOnlyCheckbox = CreateFrame("CheckButton", nil, recipesContainer, "UICheckButtonTemplate")
 showSelectedOnlyCheckbox:SetSize(24, 24)
@@ -881,7 +625,7 @@ showSelectedOnlyCheckbox:SetChecked(false)
 local showSelectedOnlyLabel = recipesContainer:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 showSelectedOnlyLabel:SetPoint("LEFT", showSelectedOnlyCheckbox, "RIGHT", 5, 0)
 showSelectedOnlyLabel:SetText("Selected Only")
-showSelectedOnlyLabel:SetFont("Fonts\\FRIZQT__.TTF", 12)
+showSelectedOnlyLabel:SetFont(Theme.Font, Theme.Sizes.Body)
 
 -- Forward declare UpdateRecipeList (will be defined later)
 local UpdateRecipeList
@@ -916,7 +660,7 @@ end
 local searchBoxLabel = recipesContainer:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 searchBoxLabel:SetPoint("TOPLEFT", recipeExpansionDropdown, "BOTTOMLEFT", 5, -10)
 searchBoxLabel:SetText("Search:")
-searchBoxLabel:SetFont("Fonts\\FRIZQT__.TTF", 11)
+searchBoxLabel:SetFont(Theme.Font, Theme.Sizes.Label)
 
 local searchBox = CreateFrame("EditBox", nil, recipesContainer, "InputBoxTemplate")
 searchBox:SetSize(300, 30)
@@ -929,7 +673,7 @@ searchBox:SetTextInsets(8, 8, 0, 0)
 local searchPlaceholder = searchBox:CreateFontString(nil, "OVERLAY", "GameFontDisable")
 searchPlaceholder:SetPoint("LEFT", searchBox, "LEFT", 8, 0)
 searchPlaceholder:SetText("Type to search recipes...")
-searchPlaceholder:SetFont("Fonts\\FRIZQT__.TTF", 11)
+searchPlaceholder:SetFont(Theme.Font, Theme.Sizes.Label)
 
 searchBox:SetScript("OnTextChanged", function(self)
     local text = self:GetText()
@@ -951,34 +695,6 @@ searchBox:SetScript("OnEscapePressed", function(self)
 end)
 
 -- Selection buttons
-local function CreateSmallButton(parent, text, width)
-    local btn = CreateFrame("Button", nil, parent, "BackdropTemplate")
-    btn:SetSize(width, 30)
-    btn:SetBackdrop({
-        bgFile = "Interface\\Buttons\\WHITE8X8",
-        edgeFile = "Interface\\Buttons\\WHITE8X8",
-        tile = false,
-        edgeSize = 2,
-        insets = { left = 0, right = 0, top = 0, bottom = 0 }
-    })
-    btn:SetBackdropColor(0.2, 0.2, 0.2, 0.8)
-    btn:SetBackdropBorderColor(0.4, 0.4, 0.4, 1)
-    
-    local btnText = btn:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    btnText:SetPoint("CENTER")
-    btnText:SetText(text)
-    btnText:SetFont("Fonts\\FRIZQT__.TTF", 10)
-    
-    btn:SetScript("OnEnter", function(self)
-        self:SetBackdropColor(0.3, 0.3, 0.3, 0.8)
-    end)
-    btn:SetScript("OnLeave", function(self)
-        self:SetBackdropColor(0.2, 0.2, 0.2, 0.8)
-    end)
-    
-    return btn
-end
-
 local selectAllLearnedBtn = CreateSmallButton(recipesContainer, "Select All Learned", 110)
 selectAllLearnedBtn:SetPoint("TOPLEFT", searchBox, "BOTTOMLEFT", 0, -10)
 
@@ -994,13 +710,13 @@ borderFrame:SetPoint("TOPLEFT", selectAllLearnedBtn, "BOTTOMLEFT", 0, -10)
 borderFrame:SetPoint("BOTTOMRIGHT", recipesContainer, "BOTTOMRIGHT", -30, 120)
 borderFrame:SetBackdrop({
     bgFile = nil,
-    edgeFile = "Interface\\Buttons\\WHITE8X8",
+    edgeFile = Theme.Textures.White,
     tile = false,
     tileSize = 0,
     edgeSize = 2,
     insets = { left = 0, right = 0, top = 0, bottom = 0 }
 })
-borderFrame:SetBackdropBorderColor(0.3, 0.3, 0.3, 1)
+borderFrame:SetBackdropBorderColor(unpack(Theme.Colors.ControlBorder))
 
 -- Create a clipping parent frame INSIDE the border (like ItemLocker does)
 local scrollParent = CreateFrame("Frame", nil, borderFrame)
@@ -1024,29 +740,29 @@ recipeScrollBar:SetPoint("TOPRIGHT", scrollParent, "TOPRIGHT", -2, -18)
 recipeScrollBar:SetPoint("BOTTOMRIGHT", scrollParent, "BOTTOMRIGHT", -2, 18)
 recipeScrollBar:SetWidth(16)
 recipeScrollBar:SetBackdrop({
-    bgFile = "Interface\\Buttons\\WHITE8X8",
-    edgeFile = "Interface\\Buttons\\WHITE8X8",
+    bgFile = Theme.Textures.White,
+    edgeFile = Theme.Textures.White,
     edgeSize = 2,
 })
-recipeScrollBar:SetBackdropColor(0.1, 0.1, 0.1, 0.8)
-recipeScrollBar:SetBackdropBorderColor(0.3, 0.3, 0.3, 1)
+recipeScrollBar:SetBackdropColor(unpack(Theme.Colors.ScrollTrackFill))
+recipeScrollBar:SetBackdropBorderColor(unpack(Theme.Colors.ControlBorder))
 recipeScrollBar:SetOrientation("VERTICAL")
 recipeScrollBar:SetValueStep(20)
 recipeScrollBar:SetObeyStepOnDrag(false)
 
 -- Scrollbar thumb
 local recipeThumb = recipeScrollBar:CreateTexture(nil, "OVERLAY")
-recipeThumb:SetTexture("Interface\\Buttons\\WHITE8X8")
+recipeThumb:SetTexture(Theme.Textures.White)
 recipeThumb:SetSize(14, 40)
-recipeThumb:SetVertexColor(0.3, 0.3, 0.3, 1)
+recipeThumb:SetVertexColor(unpack(Theme.Colors.ScrollThumb))
 recipeScrollBar:SetThumbTexture(recipeThumb)
 
 -- Thumb hover effect
 recipeScrollBar:SetScript("OnEnter", function(self)
-    recipeThumb:SetVertexColor(0.5, 0.5, 0.5, 1)
+    recipeThumb:SetVertexColor(unpack(Theme.Colors.ScrollThumbHover))
 end)
 recipeScrollBar:SetScript("OnLeave", function(self)
-    recipeThumb:SetVertexColor(0.3, 0.3, 0.3, 1)
+    recipeThumb:SetVertexColor(unpack(Theme.Colors.ScrollThumb))
 end)
 
 -- Connect scrollbar to scrollframe with throttling for better performance
@@ -1064,15 +780,15 @@ local recipeScrollUpButton = CreateFrame("Button", nil, scrollParent, "BackdropT
 recipeScrollUpButton:SetSize(16, 16)
 recipeScrollUpButton:SetPoint("TOPRIGHT", scrollParent, "TOPRIGHT", -2, -2)
 recipeScrollUpButton:SetBackdrop({
-    bgFile = "Interface\\Buttons\\WHITE8X8",
-    edgeFile = "Interface\\Buttons\\WHITE8X8",
+    bgFile = Theme.Textures.White,
+    edgeFile = Theme.Textures.White,
     edgeSize = 2,
 })
-recipeScrollUpButton:SetBackdropColor(0.2, 0.2, 0.2, 0.8)
-recipeScrollUpButton:SetBackdropBorderColor(0.3, 0.3, 0.3, 1)
+recipeScrollUpButton:SetBackdropColor(unpack(Theme.Colors.SmallButtonFill))
+recipeScrollUpButton:SetBackdropBorderColor(unpack(Theme.Colors.ControlBorder))
 
 local recipeUpArrow = recipeScrollUpButton:CreateTexture(nil, "ARTWORK")
-recipeUpArrow:SetTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up")
+recipeUpArrow:SetTexture(Theme.Textures.ScrollDown)
 recipeUpArrow:SetSize(16, 16)
 recipeUpArrow:SetPoint("CENTER")
 recipeUpArrow:SetRotation(math.rad(180))
@@ -1083,11 +799,11 @@ recipeScrollUpButton:SetScript("OnClick", function()
 end)
 
 recipeScrollUpButton:SetScript("OnEnter", function(self)
-    self:SetBackdropColor(0.3, 0.3, 0.3, 1)
+    self:SetBackdropColor(unpack(Theme.Colors.ScrollButtonHoverFill))
 end)
 
 recipeScrollUpButton:SetScript("OnLeave", function(self)
-    self:SetBackdropColor(0.2, 0.2, 0.2, 0.8)
+    self:SetBackdropColor(unpack(Theme.Colors.SmallButtonFill))
 end)
 
 -- Scroll down button
@@ -1095,15 +811,15 @@ local recipeScrollDownButton = CreateFrame("Button", nil, scrollParent, "Backdro
 recipeScrollDownButton:SetSize(16, 16)
 recipeScrollDownButton:SetPoint("BOTTOMRIGHT", scrollParent, "BOTTOMRIGHT", -2, 2)
 recipeScrollDownButton:SetBackdrop({
-    bgFile = "Interface\\Buttons\\WHITE8X8",
-    edgeFile = "Interface\\Buttons\\WHITE8X8",
+    bgFile = Theme.Textures.White,
+    edgeFile = Theme.Textures.White,
     edgeSize = 2,
 })
-recipeScrollDownButton:SetBackdropColor(0.2, 0.2, 0.2, 0.8)
-recipeScrollDownButton:SetBackdropBorderColor(0.3, 0.3, 0.3, 1)
+recipeScrollDownButton:SetBackdropColor(unpack(Theme.Colors.SmallButtonFill))
+recipeScrollDownButton:SetBackdropBorderColor(unpack(Theme.Colors.ControlBorder))
 
 local recipeDownArrow = recipeScrollDownButton:CreateTexture(nil, "ARTWORK")
-recipeDownArrow:SetTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up")
+recipeDownArrow:SetTexture(Theme.Textures.ScrollDown)
 recipeDownArrow:SetSize(16, 16)
 recipeDownArrow:SetPoint("CENTER")
 
@@ -1114,11 +830,11 @@ recipeScrollDownButton:SetScript("OnClick", function()
 end)
 
 recipeScrollDownButton:SetScript("OnEnter", function(self)
-    self:SetBackdropColor(0.3, 0.3, 0.3, 1)
+    self:SetBackdropColor(unpack(Theme.Colors.ScrollButtonHoverFill))
 end)
 
 recipeScrollDownButton:SetScript("OnLeave", function(self)
-    self:SetBackdropColor(0.2, 0.2, 0.2, 0.8)
+    self:SetBackdropColor(unpack(Theme.Colors.SmallButtonFill))
 end)
 
 scrollFrame:SetScript("OnMouseWheel", function(self, delta)
@@ -1134,14 +850,14 @@ local preserveScrollPosition = false
 scrollFrame:SetScript("OnScrollRangeChanged", function(self, xrange, yrange)
     local currentValue = recipeScrollBar:GetValue()
     recipeScrollBar:SetMinMaxValues(0, yrange)
-    
+
     -- Preserve scroll position when filtering, reset when loading new profession
     if preserveScrollPosition and currentValue > 0 then
         recipeScrollBar:SetValue(math.min(currentValue, yrange))
     else
         recipeScrollBar:SetValue(0)
     end
-    
+
     if yrange == 0 then
         recipeScrollBar:Hide()
     else
@@ -1161,31 +877,31 @@ local function CreateRecipeCheckbox(index, recipeName, isLearned, expansion, rec
     recipeFrame:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 10, -10 - ((index - 1) * 25))
     recipeFrame:EnableMouse(true)
     recipeFrame:SetFrameLevel(scrollChild:GetFrameLevel() + 1)  -- Lower frame level for recipe frames
-    
+
     -- Highlight effect on hover
     local highlight = recipeFrame:CreateTexture(nil, "HIGHLIGHT")
     highlight:SetAllPoints(recipeFrame)
-    highlight:SetColorTexture(1, 1, 1, 0.08)
-    
+    highlight:SetColorTexture(unpack(Theme.Colors.RowHover))
+
     -- Checkbox
     local checkbox = CreateFrame("CheckButton", nil, recipeFrame, "UICheckButtonTemplate")
     checkbox:SetSize(20, 20)
     checkbox:SetPoint("LEFT", recipeFrame, "LEFT", 0, 0)
     checkbox:EnableMouse(false)  -- Let parent handle mouse events
-    
+
     -- Quantity input box (right side)
     local quantityBox = CreateFrame("EditBox", nil, recipeFrame, "BackdropTemplate")
     quantityBox:SetSize(40, 20)
     quantityBox:SetPoint("RIGHT", recipeFrame, "RIGHT", -20, 0)
     quantityBox:SetBackdrop({
-        bgFile = "Interface\\Buttons\\WHITE8X8",
-        edgeFile = "Interface\\Buttons\\WHITE8X8",
+        bgFile = Theme.Textures.White,
+        edgeFile = Theme.Textures.White,
         edgeSize = 2,
     })
-    quantityBox:SetBackdropColor(0.1, 0.1, 0.1, 0.9)
-    quantityBox:SetBackdropBorderColor(0.3, 0.3, 0.3, 1)
+    quantityBox:SetBackdropColor(unpack(Theme.Colors.InputFill))
+    quantityBox:SetBackdropBorderColor(unpack(Theme.Colors.ControlBorder))
     quantityBox:SetFontObject("GameFontNormal")
-    quantityBox:SetTextColor(1, 1, 1)
+    quantityBox:SetTextColor(unpack(Theme.Colors.Text))
     quantityBox:SetAutoFocus(false)
     quantityBox:SetNumeric(true)
     quantityBox:SetMaxLetters(4)
@@ -1205,32 +921,32 @@ local function CreateRecipeCheckbox(index, recipeName, isLearned, expansion, rec
             RPReagentAgentDB.recipeQuantities[recipeID] = nil
         end
     end)
-    
+
     -- Label (shortened to make room for quantity box)
     local label = recipeFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     label:SetPoint("LEFT", checkbox, "RIGHT", 5, 0)
     label:SetPoint("RIGHT", quantityBox, "LEFT", -5, 0)
-    
+
     -- Add collection status icon if collectible (at the front so it's always visible)
     local displayName = recipeName
     if isCollectible then
         if isCollected then
-            displayName = "|cFF00FF00[C]|r " .. displayName  -- Green [C] at front for collected
+            displayName = Theme.MarkupText("@{Success}@[C]|r ") .. displayName  -- Green [C] at front for collected
         else
-            displayName = "|cFFFF0000[X]|r " .. displayName  -- Red [X] at front for not collected
+            displayName = Theme.MarkupText("@{Danger}@[X]|r ") .. displayName  -- Red [X] at front for not collected
         end
     end
 
     label:SetText(displayName)
-    label:SetFont("Fonts\\FRIZQT__.TTF", 11)
+    label:SetFont(Theme.Font, Theme.Sizes.Label)
     label:SetJustifyH("LEFT")
     label:SetWordWrap(false)
 
     -- Set text color based on learned status
     if isLearned then
-        label:SetTextColor(0.2, 1.0, 0.2)
+        label:SetTextColor(unpack(Theme.Colors.LearnedText))
     else
-        label:SetTextColor(1.0, 0.5, 0.5)
+        label:SetTextColor(unpack(Theme.Colors.UnlearnedText))
     end
     label:Show()  -- Explicitly show the label
 
@@ -1252,7 +968,7 @@ local function CreateRecipeCheckbox(index, recipeName, isLearned, expansion, rec
             end
         end
     end)
-    
+
     recipeFrame.recipeName = recipeName
     recipeFrame.isLearned = isLearned
     recipeFrame.expansion = expansion or "Classic"
@@ -1263,38 +979,38 @@ local function CreateRecipeCheckbox(index, recipeName, isLearned, expansion, rec
     recipeFrame.checkbox = checkbox
     recipeFrame.label = label
     recipeFrame.quantityBox = quantityBox
-    
+
     -- Add tooltip to recipeFrame
     recipeFrame:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_CURSOR")
         GameTooltip:ClearLines()
-        
+
         -- Add recipe name and learned status
         GameTooltip:AddLine(recipeName, 1, 1, 1)
         GameTooltip:AddLine(" ")
-        
+
         if isLearned then
-            GameTooltip:AddLine("|cFF00FF00Learned|r", 0, 1, 0)
+            GameTooltip:AddLine(Theme.MarkupText("@{Success}@Learned|r"), 0, 1, 0)
         else
-            GameTooltip:AddLine("|cFFFF0000Not Learned|r", 1, 0, 0)
+            GameTooltip:AddLine(Theme.MarkupText("@{Danger}@Not Learned|r"), 1, 0, 0)
         end
-        
+
         -- Add collection status if collectible
         if isCollectible then
             GameTooltip:AddLine(" ")
             if isCollected then
-                GameTooltip:AddLine("|cFFFFAA00Collection Status:|r |cFF00FF00Collected|r")
+                GameTooltip:AddLine(Theme.MarkupText("@{Gold}@Collection Status:|r @{Success}@Collected|r"))
             else
-                GameTooltip:AddLine("|cFFFFAA00Collection Status:|r |cFFFF0000Not Collected|r")
+                GameTooltip:AddLine(Theme.MarkupText("@{Gold}@Collection Status:|r @{Danger}@Not Collected|r"))
             end
         end
-        
+
         if not isLearned then
-            
+
             -- Display source information captured during recipe scan
             if sourceInfo and sourceInfo.sourceText then
                 GameTooltip:AddLine(" ")
-                GameTooltip:AddLine("|cFFFFAA00How to Learn:|r", 1, 0.67, 0)
+                GameTooltip:AddLine(Theme.MarkupText("@{Gold}@How to Learn:|r"), 1, 0.67, 0)
                 -- Split by newline if cost is included
                 for line in sourceInfo.sourceText:gmatch("[^\n]+") do
                     GameTooltip:AddLine(line, 1, 1, 1)
@@ -1303,35 +1019,35 @@ local function CreateRecipeCheckbox(index, recipeName, isLearned, expansion, rec
                 -- Fallback to manual database if available
                 local source = RPReagentAgent.RecipeSources[recipeID]
                 GameTooltip:AddLine(" ")
-                GameTooltip:AddLine("|cFFFFAA00How to Learn:|r", 1, 0.67, 0)
-                
-                local typeColor = "|cFF00D4FF"
+                GameTooltip:AddLine(Theme.MarkupText("@{Gold}@How to Learn:|r"), 1, 0.67, 0)
+
+                local typeColor = Theme.MarkupText("@{Accent}@")
                 GameTooltip:AddLine(typeColor .. source.type .. "|r", 0, 0.83, 1)
-                
+
                 if source.source then
                     GameTooltip:AddLine("  " .. source.source, 1, 1, 1)
                 end
-                
+
                 if source.location then
                     GameTooltip:AddLine("  " .. source.location, 0.8, 0.8, 0.8)
                 end
-                
+
                 if source.coords then
                     GameTooltip:AddLine("  " .. source.coords, 0.6, 0.6, 0.6)
                 end
-                
+
                 if source.notes then
                     GameTooltip:AddLine(" ")
                     GameTooltip:AddLine("  " .. source.notes, 0.7, 0.7, 0.7, true)
                 end
             end
         end
-        
+
         -- Add reagent information
         if reagents and #reagents > 0 then
             GameTooltip:AddLine(" ")
-            GameTooltip:AddLine("|cFFFFFFFFRequired Reagents:|r", 1, 1, 1)
-            
+            GameTooltip:AddLine(Theme.MarkupText("@{White}@Required Reagents:|r"), 1, 1, 1)
+
             for _, reagent in ipairs(reagents) do
                 -- Get item name from itemID if not already in reagent data
                 local itemName = reagent.name
@@ -1339,18 +1055,18 @@ local function CreateRecipeCheckbox(index, recipeName, isLearned, expansion, rec
                     local itemInfo = C_Item.GetItemInfo(reagent.itemID)
                     itemName = itemInfo or "Unknown"
                 end
-                
+
                 local required = reagent.quantity or 0
                 -- Get count in bank (true = include bank, false = exclude equipped)
                 local inBank = C_Item.GetItemCount(reagent.itemID, true, false, true) or 0
-                
+
                 local color
                 if inBank >= required then
-                    color = "|cFF00FF00"  -- Green if we have enough
+                    color = Theme.MarkupText("@{Success}@")  -- Green if we have enough
                 else
-                    color = "|cFFFF0000"  -- Red if we don't have enough
+                    color = Theme.MarkupText("@{Danger}@")  -- Red if we don't have enough
                 end
-                
+
                 GameTooltip:AddDoubleLine(
                     "  " .. itemName,
                     color .. inBank .. "/" .. required .. "|r",
@@ -1359,17 +1075,17 @@ local function CreateRecipeCheckbox(index, recipeName, isLearned, expansion, rec
                 )
             end
         end
-        
+
         GameTooltip:Show()
     end)
-    
+
     recipeFrame:SetScript("OnLeave", function(self)
         GameTooltip:Hide()
     end)
-    
+
     -- Hide by default, let UpdateRecipeList show the ones that should be visible
     recipeFrame:Hide()
-    
+
     return recipeFrame
 end
 
@@ -1378,8 +1094,8 @@ local noRecipesMessage = scrollParent:CreateFontString(nil, "OVERLAY", "GameFont
 noRecipesMessage:SetPoint("TOPLEFT", scrollParent, "TOPLEFT", 15, -20)
 noRecipesMessage:SetWidth(300)
 noRecipesMessage:SetJustifyH("LEFT")
-noRecipesMessage:SetText("|cFFFFAA00No recipes found!|r\n\n|cFFFFFFFFTo use this feature:|r\n\n1. Open your profession window\n   (e.g., Leatherworking, Alchemy, etc.)\n\n2. The addon will automatically scan\n   and cache all your recipes\n\n3. Recipes will persist between sessions")
-noRecipesMessage:SetFont("Fonts\\FRIZQT__.TTF", 12)
+noRecipesMessage:SetText(Theme.MarkupText("@{Gold}@No recipes found!|r\n\n@{White}@To use this feature:|r\n\n1. Open your profession window\n   (e.g., Leatherworking, Alchemy, etc.)\n\n2. The addon will automatically scan\n   and cache all your recipes\n\n3. Recipes will persist between sessions"))
+noRecipesMessage:SetFont(Theme.Font, Theme.Sizes.Body)
 noRecipesMessage:SetSpacing(4)
 noRecipesMessage:Hide()
 
@@ -1401,14 +1117,14 @@ end)
 local exactAmountsLabel = recipesContainer:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 exactAmountsLabel:SetPoint("LEFT", exactAmountsCheckbox, "RIGHT", 5, 0)
 exactAmountsLabel:SetText("Withdraw exact amounts only")
-exactAmountsLabel:SetFont("Fonts\\FRIZQT__.TTF", 11)
+exactAmountsLabel:SetFont(Theme.Font, Theme.Sizes.Label)
 
 -- Withdraw button
-local withdrawRecipeButton = CreateModernButton(recipesContainer, "Withdraw Reagents", {r=0.2, g=0.5, b=0.8}, 160, 35)
+local withdrawRecipeButton = CreateModernButton(recipesContainer, "Withdraw Reagents", Theme.Actions.Withdraw, 160, 35)
 withdrawRecipeButton:SetPoint("BOTTOM", recipesContainer, "BOTTOM", -75, 15)
 
 -- Check Reagents button
-local checkReagentsButton = CreateModernButton(recipesContainer, "Check Reagents", {r=0.5, g=0.8, b=0.2}, 140, 35)
+local checkReagentsButton = CreateModernButton(recipesContainer, "Check Reagents", Theme.Actions.Check, 140, 35)
 checkReagentsButton:SetPoint("LEFT", withdrawRecipeButton, "RIGHT", 10, 0)
 
 -- Add tooltip to Check Reagents button
@@ -1426,75 +1142,36 @@ end)
 checkReagentsButton:SetScript("OnLeave", function(self)
     GameTooltip:Hide()
 end)
--- Function to trigger reagent check (for button and macro)
-function RPReagentAgentGUI.TriggerReagentCheck()
-    -- Get selected recipes
-    local selectedRecipes = {}
-    
+-- Read controls into plain records; the controller owns selection and dispatch.
+local function ReadRecipeSelection(visibleOnly)
+    local entries = {}
     for _, recipeFrame in ipairs(recipeCheckboxes) do
-        if recipeFrame.checkbox and recipeFrame.checkbox:GetChecked() then
-            local quantity = tonumber(recipeFrame.quantityBox:GetText()) or 1
-            if quantity > 0 then
-                table.insert(selectedRecipes, {
-                    name = recipeFrame.recipeName,
-                    id = recipeFrame.recipeID,
-                    reagents = recipeFrame.reagents,
-                    quantity = quantity
-                })
-            end
+        if recipeFrame.checkbox and recipeFrame.checkbox:GetChecked()
+                and (not visibleOnly or recipeFrame:IsShown()) then
+            entries[#entries + 1] = {
+                name = recipeFrame.recipeName,
+                id = recipeFrame.recipeID,
+                reagents = recipeFrame.reagents,
+                quantityText = recipeFrame.quantityBox:GetText(),
+            }
         end
     end
-    
-    if #selectedRecipes == 0 then
-        print("|cFFFF0000RPReagentAgent:|r Please select at least one recipe!")
-        return
-    end
-    
-    -- Call the reagent check function
-    if RPReagentAgent and RPReagentAgent.CheckCraftingReagents then
-        RPReagentAgent:CheckCraftingReagents(selectedRecipes)
-    else
-        print("|cFFFF0000RPReagentAgent:|r Reagent check function not available!")
-    end
+    return Controller.BuildRecipeSelection(entries)
+end
+
+-- Public handler used by button and macro.
+function RPReagentAgentGUI.TriggerReagentCheck()
+    Controller.CheckRecipes(ReadRecipeSelection(false))
 end
 
 checkReagentsButton:SetScript("OnClick", function()
     RPReagentAgentGUI.TriggerReagentCheck()
 end)
 withdrawRecipeButton:SetScript("OnClick", function()
-    -- Collect checked recipes with quantities
-    local selectedRecipes = {}
-    
-    for _, recipeFrame in ipairs(recipeCheckboxes) do
-        if recipeFrame.checkbox and recipeFrame.checkbox:GetChecked() and recipeFrame:IsShown() then
-            local quantity = tonumber(recipeFrame.quantityBox:GetText()) or 1
-            if quantity > 0 then
-                table.insert(selectedRecipes, {
-                    name = recipeFrame.recipeName,
-                    id = recipeFrame.recipeID,
-                    reagents = recipeFrame.reagents,
-                    quantity = quantity
-                })
-            end
-        end
-    end
-    
-    if #selectedRecipes == 0 then
-        print("|cFFFF0000RPReagentAgent:|r No recipes selected!")
+    if not Controller.WithdrawRecipes(ReadRecipeSelection(true), exactAmountsCheckbox:GetChecked()) then
         return
     end
-    
-    -- Check if exact amounts only is enabled
-    local exactOnly = exactAmountsCheckbox:GetChecked()
-    
-    if exactOnly then
-        -- Withdraw exact amounts based on quantities
-        RPReagentAgent:WithdrawExactRecipeAmounts(selectedRecipes)
-    else
-        -- Withdraw all available reagents for selected recipes
-        RPReagentAgent:WithdrawAllRecipeReagents(selectedRecipes)
-    end
-    
+
     -- Clear all quantity textboxes after withdrawal
     for _, recipeFrame in ipairs(recipeCheckboxes) do
         if recipeFrame.quantityBox then
@@ -1552,58 +1229,32 @@ end)
 -- Filter checkbox handlers
 UpdateRecipeList = function()
     preserveScrollPosition = true  -- Preserve scroll when filtering
-    
-    local showLearned = showLearnedCheckbox:GetChecked()
-    local showUnlearned = showUnlearnedCheckbox:GetChecked()
-    local showCollected = showCollectedCheckbox:GetChecked()
-    local showNotCollected = showNotCollectedCheckbox:GetChecked()
-    local showSelectedOnly = showSelectedOnlyCheckbox:GetChecked()
-    local searchText = searchBox:GetText():lower()
-    
+
+    local filters = {
+        showLearned = showLearnedCheckbox:GetChecked(),
+        showUnlearned = showUnlearnedCheckbox:GetChecked(),
+        showCollected = showCollectedCheckbox:GetChecked(),
+        showNotCollected = showNotCollectedCheckbox:GetChecked(),
+        showSelectedOnly = showSelectedOnlyCheckbox:GetChecked(),
+        searchText = searchBox:GetText():lower(),
+        expansion = selectedRecipeExpansion,
+    }
+
     local shownCount = 0
     local hiddenCount = 0
     local visibleIndex = 0
     local maxVisible = 500  -- Limit to avoid WoW rendering issues with many items
 
     for _, recipeFrame in ipairs(recipeCheckboxes) do
-        -- Learned filter with AND logic
-        local matchesLearnedFilter = true
-        if showLearned and showUnlearned then
-            matchesLearnedFilter = true  -- Show all recipes
-        elseif showLearned and not showUnlearned then
-            matchesLearnedFilter = recipeFrame.isLearned  -- Only show learned
-        elseif not showLearned and showUnlearned then
-            matchesLearnedFilter = not recipeFrame.isLearned  -- Only show unlearned
-        else
-            matchesLearnedFilter = false  -- Hide all recipes
-        end
-        
-        local matchesExpansionFilter = recipeFrame.expansion == selectedRecipeExpansion
-        local matchesSearch = searchText == "" or recipeFrame.recipeName:lower():find(searchText, 1, true)
-        
-        -- Selected only filter
-        local matchesSelectedFilter = not showSelectedOnly or recipeFrame.checkbox:GetChecked()
-        
-        -- Collection status filter
-        local matchesCollectionFilter = true
-        if showCollected and showNotCollected then
-            -- Both checked: show all items (no filter)
-            matchesCollectionFilter = true
-        elseif showCollected or showNotCollected then
-            -- One checked: apply collection filter
-            if recipeFrame.isCollectible then
-                if showCollected and not showNotCollected then
-                    matchesCollectionFilter = recipeFrame.isCollected  -- Only show collected
-                elseif not showCollected and showNotCollected then
-                    matchesCollectionFilter = not recipeFrame.isCollected  -- Only show not collected
-                end
-            else
-                -- Non-collectible items: hide when collection filter is active
-                matchesCollectionFilter = false
-            end
-        end
-        
-        if matchesLearnedFilter and matchesExpansionFilter and matchesSearch and matchesCollectionFilter and matchesSelectedFilter then
+        local recipe = {
+            isLearned = recipeFrame.isLearned,
+            expansion = recipeFrame.expansion,
+            recipeName = recipeFrame.recipeName,
+            isCollectible = recipeFrame.isCollectible,
+            isCollected = recipeFrame.isCollected,
+        }
+        if Controller.RecipeMatches(recipe, filters,
+                not filters.showSelectedOnly or recipeFrame.checkbox:GetChecked()) then
             if visibleIndex < maxVisible then
                 recipeFrame:Show()
                 -- Reposition to remove gaps
@@ -1627,7 +1278,7 @@ UpdateRecipeList = function()
             hiddenCount = hiddenCount + 1
         end
     end
-    
+
     -- Update scroll child height based on visible items (add extra padding at bottom)
     local scrollHeight = math.min(32767, math.max(1, visibleIndex * 25 + 20))
     scrollChild:SetHeight(scrollHeight)
@@ -1664,20 +1315,20 @@ end
 -- Function to populate recipe list (will be called from Core.lua)
 function RPReagentAgentGUI.PopulateRecipeList(recipes, professionName)
     preserveScrollPosition = false  -- Reset scroll to top when loading new profession
-    
+
     -- Clear existing recipe frames
     for _, recipeFrame in ipairs(recipeCheckboxes) do
         recipeFrame:Hide()
         recipeFrame:SetParent(nil)
     end
     recipeCheckboxes = {}
-    
+
     -- Update cached professions if a profession name is provided
     if professionName and recipes and #recipes > 0 then
         cachedProfessions[professionName] = recipes
         currentProfession = professionName
     end
-    
+
     -- Show/hide instructional message
     if not recipes or #recipes == 0 then
         noRecipesMessage:Show()
@@ -1685,7 +1336,7 @@ function RPReagentAgentGUI.PopulateRecipeList(recipes, professionName)
     else
         noRecipesMessage:Hide()
     end
-    
+
     -- Sort recipes alphabetically by name
     table.sort(recipes, function(a, b)
         return a.name:lower() < b.name:lower()
@@ -1694,27 +1345,27 @@ function RPReagentAgentGUI.PopulateRecipeList(recipes, professionName)
     -- Create new recipe frames
     for i, recipe in ipairs(recipes) do
         local recipeFrame = CreateRecipeCheckbox(i, recipe.name, recipe.isLearned, recipe.expansion, recipe.id, recipe.reagents, recipe.sourceInfo, recipe.isCollectible, recipe.isCollected)
-        
+
         -- Restore selected state from saved data
         if RPReagentAgentDB.selectedRecipes and RPReagentAgentDB.selectedRecipes[recipe.id] then
             recipeFrame.checkbox:SetChecked(true)
         else
             recipeFrame.checkbox:SetChecked(false)
         end
-        
+
         -- Restore quantity value from saved data
         if RPReagentAgentDB.recipeQuantities and RPReagentAgentDB.recipeQuantities[recipe.id] then
             recipeFrame.quantityBox:SetText(tostring(RPReagentAgentDB.recipeQuantities[recipe.id]))
         else
             recipeFrame.quantityBox:SetText("")
         end
-        
+
         table.insert(recipeCheckboxes, recipeFrame)
     end
-    
+
     -- Update scroll child height (add extra padding at bottom to prevent clipping)
     scrollChild:SetHeight(math.max(1, #recipes * 25 + 20))
-    
+
     -- Apply filters
     UpdateRecipeList()
 end
@@ -1722,7 +1373,7 @@ end
 -- ========== CHARACTER TRACKER TAB ==========
 
 -- Scan button to record current character's reagents
-local scanButton = CreateModernButton(trackerContainer, "Scan", {r=0.0, g=0.53, b=1.0})
+local scanButton = CreateModernButton(trackerContainer, "Scan", Theme.Actions.Scan)
 scanButton:SetSize(100, 45)
 scanButton:SetPoint("TOP", trackerContainer, "TOP", -110, -10)
 scanButton:SetScript("OnClick", function()
@@ -1735,14 +1386,14 @@ end)
 local UpdateTrackerDisplay
 
 -- Clear Current button
-local clearCurrentButton = CreateModernButton(trackerContainer, "Clear Current", {r=0.8, g=0.5, b=0.2})
+local clearCurrentButton = CreateModernButton(trackerContainer, "Clear Current", Theme.Actions.ClearCurrent)
 clearCurrentButton:SetSize(100, 45)
 clearCurrentButton:SetPoint("LEFT", scanButton, "RIGHT", 10, 0)
 clearCurrentButton:SetScript("OnClick", function()
     local playerName = UnitName("player")
     local realmName = GetRealmName()
     local characterKey = playerName .. "-" .. realmName
-    
+
     if RPReagentAgentTrackerDB and RPReagentAgentTrackerDB.characterReagents and RPReagentAgentTrackerDB.characterReagents[characterKey] then
         RPReagentAgentTrackerDB.characterReagents[characterKey] = nil
         collapsedCharacters[characterKey] = nil
@@ -1758,7 +1409,7 @@ clearCurrentButton:SetScript("OnClick", function()
 end)
 
 -- Clear All Data button
-local clearAllButton = CreateModernButton(trackerContainer, "Clear All", {r=0.8, g=0.2, b=0.2})
+local clearAllButton = CreateModernButton(trackerContainer, "Clear All", Theme.Actions.Destructive)
 clearAllButton:SetSize(100, 45)
 clearAllButton:SetPoint("LEFT", clearCurrentButton, "RIGHT", 10, 0)
 clearAllButton:SetScript("OnClick", function()
@@ -1817,7 +1468,7 @@ trackerProfessionDropdown:SetPoint("TOP", trackerExpansionDropdown, "BOTTOM", 0,
 local trackerSearchLabel = trackerContainer:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 trackerSearchLabel:SetPoint("TOP", trackerProfessionDropdown, "BOTTOM", 0, -15)
 trackerSearchLabel:SetText("Search Item:")
-trackerSearchLabel:SetFont("Fonts\\FRIZQT__.TTF", 11)
+trackerSearchLabel:SetFont(Theme.Font, Theme.Sizes.Label)
 
 local trackerSearchBox = CreateFrame("EditBox", nil, trackerContainer, "InputBoxTemplate")
 trackerSearchBox:SetSize(300, 30)
@@ -1829,7 +1480,7 @@ trackerSearchBox:SetTextInsets(8, 30, 0, 0)  -- Add right padding for clear butt
 local trackerSearchPlaceholder = trackerSearchBox:CreateFontString(nil, "OVERLAY", "GameFontDisable")
 trackerSearchPlaceholder:SetPoint("LEFT", trackerSearchBox, "LEFT", 8, 0)
 trackerSearchPlaceholder:SetText("Type to search items...")
-trackerSearchPlaceholder:SetFont("Fonts\\FRIZQT__.TTF", 11)
+trackerSearchPlaceholder:SetFont(Theme.Font, Theme.Sizes.Label)
 
 -- Clear button (X)
 local trackerClearButton = CreateFrame("Button", nil, trackerSearchBox)
@@ -1886,13 +1537,13 @@ trackerBorderFrame:SetPoint("RIGHT", trackerContainer, "RIGHT", -40, 0)
 trackerBorderFrame:SetPoint("BOTTOM", trackerContainer, "BOTTOM", 0, 10)
 trackerBorderFrame:SetBackdrop({
     bgFile = nil,
-    edgeFile = "Interface\\Buttons\\WHITE8X8",
+    edgeFile = Theme.Textures.White,
     tile = false,
     tileSize = 0,
     edgeSize = 2,
     insets = { left = 0, right = 0, top = 0, bottom = 0 }
 })
-trackerBorderFrame:SetBackdropBorderColor(0.3, 0.3, 0.3, 1)
+trackerBorderFrame:SetBackdropBorderColor(unpack(Theme.Colors.ControlBorder))
 
 local trackerScrollParent = CreateFrame("Frame", nil, trackerBorderFrame)
 trackerScrollParent:SetPoint("TOPLEFT", 5, -5)
@@ -1914,29 +1565,29 @@ trackerScrollBar:SetPoint("TOPRIGHT", trackerScrollParent, "TOPRIGHT", -2, -18)
 trackerScrollBar:SetPoint("BOTTOMRIGHT", trackerScrollParent, "BOTTOMRIGHT", -2, 18)
 trackerScrollBar:SetWidth(16)
 trackerScrollBar:SetBackdrop({
-    bgFile = "Interface\\Buttons\\WHITE8X8",
-    edgeFile = "Interface\\Buttons\\WHITE8X8",
+    bgFile = Theme.Textures.White,
+    edgeFile = Theme.Textures.White,
     edgeSize = 2,
 })
-trackerScrollBar:SetBackdropColor(0.1, 0.1, 0.1, 0.8)
-trackerScrollBar:SetBackdropBorderColor(0.3, 0.3, 0.3, 1)
+trackerScrollBar:SetBackdropColor(unpack(Theme.Colors.ScrollTrackFill))
+trackerScrollBar:SetBackdropBorderColor(unpack(Theme.Colors.ControlBorder))
 trackerScrollBar:SetOrientation("VERTICAL")
 trackerScrollBar:SetValueStep(1)
 trackerScrollBar:SetObeyStepOnDrag(true)
 
 -- Scrollbar thumb
 local trackerThumb = trackerScrollBar:CreateTexture(nil, "OVERLAY")
-trackerThumb:SetTexture("Interface\\Buttons\\WHITE8X8")
+trackerThumb:SetTexture(Theme.Textures.White)
 trackerThumb:SetSize(14, 40)
-trackerThumb:SetVertexColor(0.3, 0.3, 0.3, 1)
+trackerThumb:SetVertexColor(unpack(Theme.Colors.ScrollThumb))
 trackerScrollBar:SetThumbTexture(trackerThumb)
 
 -- Thumb hover effect
 trackerScrollBar:SetScript("OnEnter", function(self)
-    trackerThumb:SetVertexColor(0.5, 0.5, 0.5, 1)
+    trackerThumb:SetVertexColor(unpack(Theme.Colors.ScrollThumbHover))
 end)
 trackerScrollBar:SetScript("OnLeave", function(self)
-    trackerThumb:SetVertexColor(0.3, 0.3, 0.3, 1)
+    trackerThumb:SetVertexColor(unpack(Theme.Colors.ScrollThumb))
 end)
 
 -- Connect scrollbar to scrollframe
@@ -1949,15 +1600,15 @@ local trackerScrollUpButton = CreateFrame("Button", nil, trackerScrollParent, "B
 trackerScrollUpButton:SetSize(16, 16)
 trackerScrollUpButton:SetPoint("TOPRIGHT", trackerScrollParent, "TOPRIGHT", -2, -2)
 trackerScrollUpButton:SetBackdrop({
-    bgFile = "Interface\\Buttons\\WHITE8X8",
-    edgeFile = "Interface\\Buttons\\WHITE8X8",
+    bgFile = Theme.Textures.White,
+    edgeFile = Theme.Textures.White,
     edgeSize = 2,
 })
-trackerScrollUpButton:SetBackdropColor(0.2, 0.2, 0.2, 0.8)
-trackerScrollUpButton:SetBackdropBorderColor(0.3, 0.3, 0.3, 1)
+trackerScrollUpButton:SetBackdropColor(unpack(Theme.Colors.SmallButtonFill))
+trackerScrollUpButton:SetBackdropBorderColor(unpack(Theme.Colors.ControlBorder))
 
 local trackerUpArrow = trackerScrollUpButton:CreateTexture(nil, "ARTWORK")
-trackerUpArrow:SetTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up")
+trackerUpArrow:SetTexture(Theme.Textures.ScrollDown)
 trackerUpArrow:SetSize(16, 16)
 trackerUpArrow:SetPoint("CENTER")
 trackerUpArrow:SetRotation(math.rad(180))
@@ -1968,11 +1619,11 @@ trackerScrollUpButton:SetScript("OnClick", function()
 end)
 
 trackerScrollUpButton:SetScript("OnEnter", function(self)
-    self:SetBackdropColor(0.3, 0.3, 0.3, 1)
+    self:SetBackdropColor(unpack(Theme.Colors.ScrollButtonHoverFill))
 end)
 
 trackerScrollUpButton:SetScript("OnLeave", function(self)
-    self:SetBackdropColor(0.2, 0.2, 0.2, 0.8)
+    self:SetBackdropColor(unpack(Theme.Colors.SmallButtonFill))
 end)
 
 -- Scroll down button
@@ -1980,15 +1631,15 @@ local trackerScrollDownButton = CreateFrame("Button", nil, trackerScrollParent, 
 trackerScrollDownButton:SetSize(16, 16)
 trackerScrollDownButton:SetPoint("BOTTOMRIGHT", trackerScrollParent, "BOTTOMRIGHT", -2, 2)
 trackerScrollDownButton:SetBackdrop({
-    bgFile = "Interface\\Buttons\\WHITE8X8",
-    edgeFile = "Interface\\Buttons\\WHITE8X8",
+    bgFile = Theme.Textures.White,
+    edgeFile = Theme.Textures.White,
     edgeSize = 2,
 })
-trackerScrollDownButton:SetBackdropColor(0.2, 0.2, 0.2, 0.8)
-trackerScrollDownButton:SetBackdropBorderColor(0.3, 0.3, 0.3, 1)
+trackerScrollDownButton:SetBackdropColor(unpack(Theme.Colors.SmallButtonFill))
+trackerScrollDownButton:SetBackdropBorderColor(unpack(Theme.Colors.ControlBorder))
 
 local trackerDownArrow = trackerScrollDownButton:CreateTexture(nil, "ARTWORK")
-trackerDownArrow:SetTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up")
+trackerDownArrow:SetTexture(Theme.Textures.ScrollDown)
 trackerDownArrow:SetSize(16, 16)
 trackerDownArrow:SetPoint("CENTER")
 
@@ -1999,11 +1650,11 @@ trackerScrollDownButton:SetScript("OnClick", function()
 end)
 
 trackerScrollDownButton:SetScript("OnEnter", function(self)
-    self:SetBackdropColor(0.3, 0.3, 0.3, 1)
+    self:SetBackdropColor(unpack(Theme.Colors.ScrollButtonHoverFill))
 end)
 
 trackerScrollDownButton:SetScript("OnLeave", function(self)
-    self:SetBackdropColor(0.2, 0.2, 0.2, 0.8)
+    self:SetBackdropColor(unpack(Theme.Colors.SmallButtonFill))
 end)
 
 trackerScrollFrame:SetScript("OnMouseWheel", function(self, delta)
@@ -2031,8 +1682,8 @@ local noDataMessage = trackerScrollParent:CreateFontString(nil, "OVERLAY", "Game
 noDataMessage:SetPoint("TOPLEFT", trackerScrollParent, "TOPLEFT", 15, -20)
 noDataMessage:SetWidth(300)
 noDataMessage:SetJustifyH("LEFT")
-noDataMessage:SetText("|cFFFFAA00No character data found!|r\n\n|cFFFFFFFFClick 'Scan Current Character' to record this character's reagents.|r\n\nData will be saved across all your characters.")
-noDataMessage:SetFont("Fonts\\FRIZQT__.TTF", 12)
+noDataMessage:SetText(Theme.MarkupText("@{Gold}@No character data found!|r\n\n@{White}@Click 'Scan Current Character' to record this character's reagents.|r\n\nData will be saved across all your characters."))
+noDataMessage:SetFont(Theme.Font, Theme.Sizes.Body)
 noDataMessage:SetSpacing(4)
 
 -- Track collapsed state
@@ -2047,7 +1698,7 @@ UpdateTrackerDisplay = function()
         child:ClearAllPoints()
         child:Hide()
     end
-    
+
     -- Also clear font strings
     local regions = {trackerScrollChild:GetRegions()}
     for _, region in ipairs(regions) do
@@ -2056,104 +1707,45 @@ UpdateTrackerDisplay = function()
             region:Hide()
         end
     end
-    
+
     if not RPReagentAgentTrackerDB or not RPReagentAgentTrackerDB.characterReagents or not next(RPReagentAgentTrackerDB.characterReagents) then
         noDataMessage:Show()
         return
     end
-    
+
     noDataMessage:Hide()
-    
+
     local yOffset = -10
     local searchText = trackerSearchBox:GetText():lower()
 
-    -- Get character keys and sort them alphabetically
-    local characterKeys = {}
-    for characterKey in pairs(RPReagentAgentTrackerDB.characterReagents) do
-        table.insert(characterKeys, characterKey)
-    end
-    table.sort(characterKeys, function(a, b)
-        return a:lower() < b:lower()
-    end)
+    local characterKeys = Controller.GetTrackerCharacterKeys(RPReagentAgentTrackerDB.characterReagents)
 
-    -- Iterate through each character in sorted order
     for _, characterKey in ipairs(characterKeys) do
         local data = RPReagentAgentTrackerDB.characterReagents[characterKey]
-        -- If searching, check if this character has any matching items
-        local shouldShowCharacter = true
-        if searchText ~= "" then
-            local hasMatchingItems = false
-            -- Check bags
-            if data.bags then
-                for itemID, count in pairs(data.bags) do
-                    C_Item.RequestLoadItemDataByID(itemID)
-                    local itemName = C_Item.GetItemInfo(itemID) or ""
-                    if itemName:lower():find(searchText, 1, true) then
-                        hasMatchingItems = true
-                        break
-                    end
-                end
-            end
-            -- Check reagent bank if not found in bags
-            if not hasMatchingItems and data.reagentBank then
-                for itemID, count in pairs(data.reagentBank) do
-                    C_Item.RequestLoadItemDataByID(itemID)
-                    local itemName = C_Item.GetItemInfo(itemID) or ""
-                    if itemName:lower():find(searchText, 1, true) then
-                        hasMatchingItems = true
-                        break
-                    end
-                end
-            end
-            -- Check bank if not found in bags or reagent bank
-            if not hasMatchingItems and data.bank then
-                for itemID, count in pairs(data.bank) do
-                    C_Item.RequestLoadItemDataByID(itemID)
-                    local itemName = C_Item.GetItemInfo(itemID) or ""
-                    if itemName:lower():find(searchText, 1, true) then
-                        hasMatchingItems = true
-                        break
-                    end
-                end
-            end
-            
-            shouldShowCharacter = hasMatchingItems
-        end
-        
+        local shouldShowCharacter = Controller.TrackerCharacterMatches(data, searchText)
+
         if shouldShowCharacter then
         -- Character header (clickable to expand/collapse)
         local charHeaderFrame = CreateFrame("Button", nil, trackerScrollChild)
         charHeaderFrame:SetSize(300, 35)
         charHeaderFrame:SetPoint("TOPLEFT", trackerScrollChild, "TOPLEFT", 10, yOffset)
-        
+
         local expandIcon = charHeaderFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         expandIcon:SetPoint("LEFT", charHeaderFrame, "LEFT", 0, 5)
         -- Default to expanded if not set
         if collapsedCharacters[characterKey] == nil then
             collapsedCharacters[characterKey] = false
         end
-        expandIcon:SetText(collapsedCharacters[characterKey] and "|cFFFFFFFF+|r" or "|cFFFFFFFF-|r")
-        expandIcon:SetFont("Fonts\\FRIZQT__.TTF", 16, "OUTLINE")
-        
-        -- Calculate totals
-        local totalBags = 0
-        local totalRPReagentAgent = 0
-        local totalBank = 0
-        if data.bags then
-            for _ in pairs(data.bags) do totalBags = totalBags + 1 end
-        end
-        if data.reagentBank then
-            for _ in pairs(data.reagentBank) do totalRPReagentAgent = totalRPReagentAgent + 1 end
-        end
-        if data.bank then
-            for _ in pairs(data.bank) do totalBank = totalBank + 1 end
-        end
-        
+        expandIcon:SetText(collapsedCharacters[characterKey] and Theme.MarkupText("@{White}@+|r") or Theme.MarkupText("@{White}@-|r"))
+        expandIcon:SetFont(Theme.Font, Theme.Sizes.Large, "OUTLINE")
+
+        local totalBags, totalRPReagentAgent, totalBank = Controller.GetTrackerTotals(data)
+
         local charHeader = charHeaderFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
         charHeader:SetPoint("TOPLEFT", expandIcon, "TOPRIGHT", 5, 0)
-        charHeader:SetText("|cFF00D4FF" .. characterKey .. "|r")
-        charHeader:SetFont("Fonts\\FRIZQT__.TTF", 13, "OUTLINE")
-        
+        charHeader:SetText(Theme.MarkupText("@{Accent}@") .. characterKey .. "|r")
+        charHeader:SetFont(Theme.Font, Theme.Sizes.Subheading, "OUTLINE")
+
         -- Totals on second line
         local charTotals = charHeaderFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         charTotals:SetPoint("TOPLEFT", charHeader, "BOTTOMLEFT", 0, -2)
@@ -2169,312 +1761,306 @@ UpdateTrackerDisplay = function()
             if totalBank > 0 then
                 table.insert(parts, "Bank: " .. totalBank)
             end
-            totalsText = "|cFF888888(" .. table.concat(parts, ", ") .. ")|r"
+            totalsText = Theme.MarkupText("@{Muted}@(") .. table.concat(parts, ", ") .. ")|r"
         end
         charTotals:SetText(totalsText)
-        charTotals:SetFont("Fonts\\FRIZQT__.TTF", 10)
-        
+        charTotals:SetFont(Theme.Font, Theme.Sizes.Small)
+
         charHeaderFrame:SetScript("OnClick", function()
             collapsedCharacters[characterKey] = not collapsedCharacters[characterKey]
             UpdateTrackerDisplay()
         end)
-        
+
         charHeaderFrame:SetScript("OnEnter", function(self)
-            expandIcon:SetTextColor(1, 1, 0)
-            charHeader:SetTextColor(1, 1, 0)
+            expandIcon:SetTextColor(unpack(Theme.Colors.HoverText))
+            charHeader:SetTextColor(unpack(Theme.Colors.HoverText))
         end)
-        
+
         charHeaderFrame:SetScript("OnLeave", function(self)
-            expandIcon:SetTextColor(1, 1, 1)
-            charHeader:SetTextColor(0, 0.83, 1)
+            expandIcon:SetTextColor(unpack(Theme.Colors.Text))
+            charHeader:SetTextColor(unpack(Theme.Colors.AccentText))
         end)
-        
+
         yOffset = yOffset - 40
-        
+
         -- Only show details if not collapsed
         if not collapsedCharacters[characterKey] then
             -- Last scan time
             local scanTime = trackerScrollChild:CreateFontString(nil, "OVERLAY", "GameFontNormal")
             scanTime:SetPoint("TOPLEFT", trackerScrollChild, "TOPLEFT", 25, yOffset)
-            scanTime:SetText("|cFF888888Last scanned: " .. date("%Y-%m-%d %H:%M", data.lastScan) .. "|r")
-            scanTime:SetFont("Fonts\\FRIZQT__.TTF", 10)
+            scanTime:SetText(Theme.MarkupText("@{Muted}@Last scanned: ") .. date("%Y-%m-%d %H:%M", data.lastScan) .. "|r")
+            scanTime:SetFont(Theme.Font, Theme.Sizes.Small)
             yOffset = yOffset - 20
-            
+
             -- Display bags (collapsible)
             if data.bags and next(data.bags) then
                 local bagsKey = characterKey .. "_bags"
                 local bagsHeaderFrame = CreateFrame("Button", nil, trackerScrollChild)
                 bagsHeaderFrame:SetSize(280, 16)
                 bagsHeaderFrame:SetPoint("TOPLEFT", trackerScrollChild, "TOPLEFT", 25, yOffset)
-                
+
                 local bagsIcon = bagsHeaderFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
                 bagsIcon:SetPoint("LEFT", bagsHeaderFrame, "LEFT", 0, 0)
                 -- Default to expanded if not set
                 if collapsedSections[bagsKey] == nil then
                     collapsedSections[bagsKey] = false
                 end
-                bagsIcon:SetText(collapsedSections[bagsKey] and "|cFFFFFFFF+|r" or "|cFFFFFFFF-|r")
-                bagsIcon:SetFont("Fonts\\FRIZQT__.TTF", 14)
-                
+                bagsIcon:SetText(collapsedSections[bagsKey] and Theme.MarkupText("@{White}@+|r") or Theme.MarkupText("@{White}@-|r"))
+                bagsIcon:SetFont(Theme.Font, Theme.Sizes.Button)
+
                 local bagsLabel = bagsHeaderFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
                 bagsLabel:SetPoint("LEFT", bagsIcon, "RIGHT", 5, 0)
-                bagsLabel:SetText("|cFFFFAA00Bags|r")
-                bagsLabel:SetFont("Fonts\\FRIZQT__.TTF", 11)
-                
+                bagsLabel:SetText(Theme.MarkupText("@{Gold}@Bags|r"))
+                bagsLabel:SetFont(Theme.Font, Theme.Sizes.Label)
+
                 bagsHeaderFrame:SetScript("OnClick", function()
                     collapsedSections[bagsKey] = not collapsedSections[bagsKey]
                     UpdateTrackerDisplay()
                 end)
-                
+
                 bagsHeaderFrame:SetScript("OnEnter", function(self)
-                    bagsIcon:SetTextColor(1, 1, 0)
-                    bagsLabel:SetTextColor(1, 1, 0)
+                    bagsIcon:SetTextColor(unpack(Theme.Colors.HoverText))
+                    bagsLabel:SetTextColor(unpack(Theme.Colors.HoverText))
                 end)
-                
+
                 bagsHeaderFrame:SetScript("OnLeave", function(self)
-                    bagsIcon:SetTextColor(1, 1, 1)
-                    bagsLabel:SetTextColor(1, 0.67, 0)
+                    bagsIcon:SetTextColor(unpack(Theme.Colors.Text))
+                    bagsLabel:SetTextColor(unpack(Theme.Colors.GoldText))
                 end)
-                
+
                 yOffset = yOffset - 18
-                
+
                 if not collapsedSections[bagsKey] then
                     for itemID, count in pairs(data.bags) do
-                        -- Request item info to cache it
-                        C_Item.RequestLoadItemDataByID(itemID)
-                        local itemName = C_Item.GetItemInfo(itemID) or "Item #" .. itemID
-                        
+                        local itemName = Controller.GetTrackerItemName(itemID)
+
                         -- Apply search filter
                         if searchText == "" or itemName:lower():find(searchText, 1, true) then
                             local itemFrame = CreateFrame("Frame", nil, trackerScrollChild)
                             itemFrame:SetSize(280, 16)
                             itemFrame:SetPoint("TOPLEFT", trackerScrollChild, "TOPLEFT", 40, yOffset)
-                            
+
                             local itemText = itemFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
                             itemText:SetPoint("LEFT", itemFrame, "LEFT", 0, 0)
-                            itemText:SetText(itemName .. " |cFF888888x" .. count .. "|r")
-                            itemText:SetFont("Fonts\\FRIZQT__.TTF", 10)
-                            
+                            itemText:SetText(itemName .. Theme.MarkupText(" @{Muted}@x") .. count .. "|r")
+                            itemText:SetFont(Theme.Font, Theme.Sizes.Small)
+
                             -- Add tooltip
                             itemFrame:SetScript("OnEnter", function(self)
                                 GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
                                 GameTooltip:SetItemByID(itemID)
-                                
+
                                 -- Add expansion info
                                 if RPReagentAgent and RPReagentAgent.GetItemExpansion then
                                     local expansion = RPReagentAgent.GetItemExpansion(itemID)
                                     if expansion and RPReagentAgent.ExpansionData[expansion] then
                                         GameTooltip:AddLine(" ")
-                                        GameTooltip:AddLine("|cFFFFAA00Expansion:|r " .. RPReagentAgent.ExpansionData[expansion].name)
+                                        GameTooltip:AddLine(Theme.MarkupText("@{Gold}@Expansion:|r ") .. RPReagentAgent.ExpansionData[expansion].name)
                                     end
                                 end
-                                
+
                                 -- Add profession info
                                 if RPReagentAgent and RPReagentAgent.GetItemProfession then
                                     local profession = RPReagentAgent.GetItemProfession(itemID)
                                     if profession and RPReagentAgent.ProfessionData[profession] then
-                                        GameTooltip:AddLine("|cFFFFAA00Trade Goods:|r " .. RPReagentAgent.TradeGoodsData[profession].name)
+                                        GameTooltip:AddLine(Theme.MarkupText("@{Gold}@Trade Goods:|r ") .. RPReagentAgent.TradeGoodsData[profession].name)
                                     end
                                 end
-                                
+
                                 GameTooltip:Show()
                             end)
-                            
+
                             itemFrame:SetScript("OnLeave", function(self)
                                 GameTooltip:Hide()
                             end)
-                            
+
                             yOffset = yOffset - 16
                         end
                     end
                 end
             end
-            
+
             -- Display reagent bank (collapsible)
             if data.reagentBank and next(data.reagentBank) then
                 local reagentBankKey = characterKey .. "_reagentBank"
                 local reagentBankHeaderFrame = CreateFrame("Button", nil, trackerScrollChild)
                 reagentBankHeaderFrame:SetSize(280, 16)
                 reagentBankHeaderFrame:SetPoint("TOPLEFT", trackerScrollChild, "TOPLEFT", 25, yOffset)
-                
+
                 local reagentBankIcon = reagentBankHeaderFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
                 reagentBankIcon:SetPoint("LEFT", reagentBankHeaderFrame, "LEFT", 0, 0)
                 -- Default to expanded if not set
                 if collapsedSections[reagentBankKey] == nil then
                     collapsedSections[reagentBankKey] = false
                 end
-                reagentBankIcon:SetText(collapsedSections[reagentBankKey] and "|cFFFFFFFF+|r" or "|cFFFFFFFF-|r")
-                reagentBankIcon:SetFont("Fonts\\FRIZQT__.TTF", 14)
-                
+                reagentBankIcon:SetText(collapsedSections[reagentBankKey] and Theme.MarkupText("@{White}@+|r") or Theme.MarkupText("@{White}@-|r"))
+                reagentBankIcon:SetFont(Theme.Font, Theme.Sizes.Button)
+
                 local reagentBankLabel = reagentBankHeaderFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
                 reagentBankLabel:SetPoint("LEFT", reagentBankIcon, "RIGHT", 5, 0)
-                reagentBankLabel:SetText("|cFF00FF00Reagent Bank|r")
-                reagentBankLabel:SetFont("Fonts\\FRIZQT__.TTF", 11)
-                
+                reagentBankLabel:SetText(Theme.MarkupText("@{Success}@Reagent Bank|r"))
+                reagentBankLabel:SetFont(Theme.Font, Theme.Sizes.Label)
+
                 reagentBankHeaderFrame:SetScript("OnClick", function()
                     collapsedSections[reagentBankKey] = not collapsedSections[reagentBankKey]
                     UpdateTrackerDisplay()
                 end)
-                
+
                 reagentBankHeaderFrame:SetScript("OnEnter", function(self)
-                    reagentBankIcon:SetTextColor(1, 1, 0)
-                    reagentBankLabel:SetTextColor(1, 1, 0)
+                    reagentBankIcon:SetTextColor(unpack(Theme.Colors.HoverText))
+                    reagentBankLabel:SetTextColor(unpack(Theme.Colors.HoverText))
                 end)
-                
+
                 reagentBankHeaderFrame:SetScript("OnLeave", function(self)
-                    reagentBankIcon:SetTextColor(1, 1, 1)
-                    reagentBankLabel:SetTextColor(0, 1, 0)
+                    reagentBankIcon:SetTextColor(unpack(Theme.Colors.Text))
+                    reagentBankLabel:SetTextColor(unpack(Theme.Colors.SuccessText))
                 end)
-                
+
                 yOffset = yOffset - 18
-                
+
                 if not collapsedSections[reagentBankKey] then
                     for itemID, count in pairs(data.reagentBank) do
-                        -- Request item info to cache it
-                        C_Item.RequestLoadItemDataByID(itemID)
-                        local itemName = C_Item.GetItemInfo(itemID) or "Item #" .. itemID
-                        
+                        local itemName = Controller.GetTrackerItemName(itemID)
+
                         -- Apply search filter
                         if searchText == "" or itemName:lower():find(searchText, 1, true) then
                             local itemFrame = CreateFrame("Frame", nil, trackerScrollChild)
                             itemFrame:SetSize(280, 16)
                             itemFrame:SetPoint("TOPLEFT", trackerScrollChild, "TOPLEFT", 40, yOffset)
-                            
+
                             local itemText = itemFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
                             itemText:SetPoint("LEFT", itemFrame, "LEFT", 0, 0)
-                            itemText:SetText(itemName .. " |cFF888888x" .. count .. "|r")
-                            itemText:SetFont("Fonts\\FRIZQT__.TTF", 10)
-                            
+                            itemText:SetText(itemName .. Theme.MarkupText(" @{Muted}@x") .. count .. "|r")
+                            itemText:SetFont(Theme.Font, Theme.Sizes.Small)
+
                             -- Add tooltip
                             itemFrame:SetScript("OnEnter", function(self)
                                 GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
                                 GameTooltip:SetItemByID(itemID)
-                                
+
                                 -- Add expansion info
                                 if RPReagentAgent and RPReagentAgent.GetItemExpansion then
                                     local expansion = RPReagentAgent.GetItemExpansion(itemID)
                                     if expansion and RPReagentAgent.ExpansionData[expansion] then
                                         GameTooltip:AddLine(" ")
-                                        GameTooltip:AddLine("|cFFFFAA00Expansion:|r " .. RPReagentAgent.ExpansionData[expansion].name)
+                                        GameTooltip:AddLine(Theme.MarkupText("@{Gold}@Expansion:|r ") .. RPReagentAgent.ExpansionData[expansion].name)
                                     end
                                 end
-                                
+
                                 -- Add profession info
                                 if RPReagentAgent and RPReagentAgent.GetItemProfession then
                                     local profession = RPReagentAgent.GetItemProfession(itemID)
                                     if profession and RPReagentAgent.ProfessionData[profession] then
-                                        GameTooltip:AddLine("|cFFFFAA00Trade Goods:|r " .. RPReagentAgent.TradeGoodsData[profession].name)
+                                        GameTooltip:AddLine(Theme.MarkupText("@{Gold}@Trade Goods:|r ") .. RPReagentAgent.TradeGoodsData[profession].name)
                                     end
                                 end
-                                
+
                                 GameTooltip:Show()
                             end)
-                            
+
                             itemFrame:SetScript("OnLeave", function(self)
                                 GameTooltip:Hide()
                             end)
-                            
+
                             yOffset = yOffset - 16
                         end
                     end
                 end
             end
-            
+
             -- Display bank (collapsible)
             if data.bank and next(data.bank) then
                 local bankKey = characterKey .. "_bank"
                 local bankHeaderFrame = CreateFrame("Button", nil, trackerScrollChild)
                 bankHeaderFrame:SetSize(280, 16)
                 bankHeaderFrame:SetPoint("TOPLEFT", trackerScrollChild, "TOPLEFT", 25, yOffset)
-                
+
                 local bankIcon = bankHeaderFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
                 bankIcon:SetPoint("LEFT", bankHeaderFrame, "LEFT", 0, 0)
                 -- Default to expanded if not set
                 if collapsedSections[bankKey] == nil then
                     collapsedSections[bankKey] = false
                 end
-                bankIcon:SetText(collapsedSections[bankKey] and "|cFFFFFFFF+|r" or "|cFFFFFFFF-|r")
-                bankIcon:SetFont("Fonts\\FRIZQT__.TTF", 14)
-                
+                bankIcon:SetText(collapsedSections[bankKey] and Theme.MarkupText("@{White}@+|r") or Theme.MarkupText("@{White}@-|r"))
+                bankIcon:SetFont(Theme.Font, Theme.Sizes.Button)
+
                 local bankLabel = bankHeaderFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
                 bankLabel:SetPoint("LEFT", bankIcon, "RIGHT", 5, 0)
-                bankLabel:SetText("|cFFFFAA00Bank|r")
-                bankLabel:SetFont("Fonts\\FRIZQT__.TTF", 11)
-                
+                bankLabel:SetText(Theme.MarkupText("@{Gold}@Bank|r"))
+                bankLabel:SetFont(Theme.Font, Theme.Sizes.Label)
+
                 bankHeaderFrame:SetScript("OnClick", function()
                     collapsedSections[bankKey] = not collapsedSections[bankKey]
                     UpdateTrackerDisplay()
                 end)
-                
+
                 bankHeaderFrame:SetScript("OnEnter", function(self)
-                    bankIcon:SetTextColor(1, 1, 0)
-                    bankLabel:SetTextColor(1, 1, 0)
+                    bankIcon:SetTextColor(unpack(Theme.Colors.HoverText))
+                    bankLabel:SetTextColor(unpack(Theme.Colors.HoverText))
                 end)
-                
+
                 bankHeaderFrame:SetScript("OnLeave", function(self)
-                    bankIcon:SetTextColor(1, 1, 1)
-                    bankLabel:SetTextColor(1, 0.67, 0)
+                    bankIcon:SetTextColor(unpack(Theme.Colors.Text))
+                    bankLabel:SetTextColor(unpack(Theme.Colors.GoldText))
                 end)
-                
+
                 yOffset = yOffset - 18
-                
+
                 if not collapsedSections[bankKey] then
                     for itemID, count in pairs(data.bank) do
-                        -- Request item info to cache it
-                        C_Item.RequestLoadItemDataByID(itemID)
-                        local itemName = C_Item.GetItemInfo(itemID) or "Item #" .. itemID
-                        
+                        local itemName = Controller.GetTrackerItemName(itemID)
+
                         -- Apply search filter
                         if searchText == "" or itemName:lower():find(searchText, 1, true) then
                             local itemFrame = CreateFrame("Frame", nil, trackerScrollChild)
                             itemFrame:SetSize(280, 16)
                             itemFrame:SetPoint("TOPLEFT", trackerScrollChild, "TOPLEFT", 40, yOffset)
-                            
+
                             local itemText = itemFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
                             itemText:SetPoint("LEFT", itemFrame, "LEFT", 0, 0)
-                            itemText:SetText(itemName .. " |cFF888888x" .. count .. "|r")
-                            itemText:SetFont("Fonts\\FRIZQT__.TTF", 10)
-                            
+                            itemText:SetText(itemName .. Theme.MarkupText(" @{Muted}@x") .. count .. "|r")
+                            itemText:SetFont(Theme.Font, Theme.Sizes.Small)
+
                             -- Add tooltip
                             itemFrame:SetScript("OnEnter", function(self)
                                 GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
                                 GameTooltip:SetItemByID(itemID)
-                                
+
                                 -- Add expansion info
                                 if RPReagentAgent and RPReagentAgent.GetItemExpansion then
                                     local expansion = RPReagentAgent.GetItemExpansion(itemID)
                                     if expansion and RPReagentAgent.ExpansionData[expansion] then
                                         GameTooltip:AddLine(" ")
-                                        GameTooltip:AddLine("|cFFFFAA00Expansion:|r " .. RPReagentAgent.ExpansionData[expansion].name)
+                                        GameTooltip:AddLine(Theme.MarkupText("@{Gold}@Expansion:|r ") .. RPReagentAgent.ExpansionData[expansion].name)
                                     end
                                 end
-                                
+
                                 -- Add profession info
                                 if RPReagentAgent and RPReagentAgent.GetItemProfession then
                                     local profession = RPReagentAgent.GetItemProfession(itemID)
                                     if profession and RPReagentAgent.ProfessionData[profession] then
-                                        GameTooltip:AddLine("|cFFFFAA00Profession:|r " .. RPReagentAgent.ProfessionData[profession].name)
+                                        GameTooltip:AddLine(Theme.MarkupText("@{Gold}@Profession:|r ") .. RPReagentAgent.ProfessionData[profession].name)
                                     end
                                 end
-                                
+
                                 GameTooltip:Show()
                             end)
-                            
+
                             itemFrame:SetScript("OnLeave", function(self)
                                 GameTooltip:Hide()
                             end)
-                            
+
                             yOffset = yOffset - 16
                         end
                     end
                 end
             end
         end
-        
+
         yOffset = yOffset - 15  -- Extra space between characters
         end -- if shouldShowCharacter
     end
-    
+
     -- Update scroll height
     trackerScrollChild:SetHeight(math.max(1, math.abs(yOffset) + 20))
 end
@@ -2548,22 +2134,22 @@ settingsFrame:SetFrameLevel(200)
 settingsFrame:Hide()
 
 settingsFrame:SetBackdrop({
-    bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark",
-    edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+    bgFile = Theme.Textures.DialogDark,
+    edgeFile = Theme.Textures.TooltipBorder,
     tile = true,
     tileSize = 32,
     edgeSize = 16,
     insets = { left = 4, right = 4, top = 4, bottom = 4 }
 })
-settingsFrame:SetBackdropColor(0, 0, 0, 0.95)
-settingsFrame:SetBackdropBorderColor(0, 0.8, 1, 1)
+settingsFrame:SetBackdropColor(unpack(Theme.Colors.SettingsFill))
+settingsFrame:SetBackdropBorderColor(unpack(Theme.Colors.WindowBorder))
 
 -- Title
 local settingsTitle = settingsFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 settingsTitle:SetPoint("TOP", settingsFrame, "TOP", 0, -15)
 settingsTitle:SetText("RPReagentAgent")
-settingsTitle:SetFont("Fonts\\FRIZQT__.TTF", 16, "OUTLINE")
-settingsTitle:SetTextColor(0, 0.83, 1)
+settingsTitle:SetFont(Theme.Font, Theme.Sizes.Large, "OUTLINE")
+settingsTitle:SetTextColor(unpack(Theme.Colors.AccentText))
 
 -- Close button
 local settingsCloseBtn = CreateFrame("Button", nil, settingsFrame, "UIPanelCloseButton")
@@ -2583,22 +2169,22 @@ for i, tabName in ipairs(tabs) do
     local tabBtn = CreateFrame("Button", nil, settingsFrame, "BackdropTemplate")
     tabBtn:SetSize(140, 30)
     tabBtn:SetPoint("TOPLEFT", settingsFrame, "TOPLEFT", 10 + ((i - 1) * 145), -45)
-    
+
     tabBtn:SetBackdrop({
-        bgFile = "Interface\\Buttons\\WHITE8X8",
-        edgeFile = "Interface\\Buttons\\WHITE8X8",
+        bgFile = Theme.Textures.White,
+        edgeFile = Theme.Textures.White,
         tile = false,
         edgeSize = 2,
         insets = { left = 0, right = 0, top = 0, bottom = 0 }
     })
-    tabBtn:SetBackdropColor(0.1, 0.1, 0.1, 0.9)
-    tabBtn:SetBackdropBorderColor(0.3, 0.3, 0.3, 1)
-    
+    tabBtn:SetBackdropColor(unpack(Theme.Colors.InputFill))
+    tabBtn:SetBackdropBorderColor(unpack(Theme.Colors.ControlBorder))
+
     local tabText = tabBtn:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     tabText:SetPoint("CENTER")
     tabText:SetText(tabName)
-    tabText:SetFont("Fonts\\FRIZQT__.TTF", 12)
-    
+    tabText:SetFont(Theme.Font, Theme.Sizes.Body)
+
     tabBtn:SetScript("OnClick", function()
         -- Hide all panels
         for _, panel in ipairs(tabPanels) do
@@ -2606,16 +2192,16 @@ for i, tabName in ipairs(tabs) do
         end
         -- Reset all button colors
         for _, btn in ipairs(tabButtons) do
-            btn:SetBackdropColor(0.1, 0.1, 0.1, 0.9)
-            btn:SetBackdropBorderColor(0.3, 0.3, 0.3, 1)
+            btn:SetBackdropColor(unpack(Theme.Colors.InputFill))
+            btn:SetBackdropBorderColor(unpack(Theme.Colors.ControlBorder))
         end
         -- Show selected panel and highlight button
         tabPanels[i]:Show()
-        tabBtn:SetBackdropColor(0, 0.5, 0.8, 0.3)
-        tabBtn:SetBackdropBorderColor(0, 0.8, 1, 1)
+        tabBtn:SetBackdropColor(unpack(Theme.Colors.SettingsActiveTabFill))
+        tabBtn:SetBackdropBorderColor(unpack(Theme.Colors.WindowBorder))
         selectedTab = i
     end)
-    
+
     table.insert(tabButtons, tabBtn)
 end
 
@@ -2625,13 +2211,13 @@ for i, tabName in ipairs(tabs) do
     panel:SetSize(430, 280)
     panel:SetPoint("TOP", settingsFrame, "TOP", 0, -80)
     panel:Hide()
-    
+
     if i == 1 then
         panel:Show()  -- Show first tab by default
-        tabButtons[1]:SetBackdropColor(0, 0.5, 0.8, 0.3)
-        tabButtons[1]:SetBackdropBorderColor(0, 0.8, 1, 1)
+        tabButtons[1]:SetBackdropColor(unpack(Theme.Colors.SettingsActiveTabFill))
+        tabButtons[1]:SetBackdropBorderColor(unpack(Theme.Colors.WindowBorder))
     end
-    
+
     table.insert(tabPanels, panel)
 end
 
@@ -2642,13 +2228,13 @@ local settingsPanel = tabPanels[1]
 local scaleLabel = settingsPanel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 scaleLabel:SetPoint("TOPLEFT", settingsPanel, "TOPLEFT", 20, -20)
 scaleLabel:SetText("UI Scale:")
-scaleLabel:SetFont("Fonts\\FRIZQT__.TTF", 12)
+scaleLabel:SetFont(Theme.Font, Theme.Sizes.Body)
 
 local scaleValueText = settingsPanel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 scaleValueText:SetPoint("LEFT", scaleLabel, "RIGHT", 10, 0)
 scaleValueText:SetText("1.00")  -- Default value, will be updated by InitializeScale
-scaleValueText:SetFont("Fonts\\FRIZQT__.TTF", 12)
-scaleValueText:SetTextColor(0, 0.83, 1)
+scaleValueText:SetFont(Theme.Font, Theme.Sizes.Body)
+scaleValueText:SetTextColor(unpack(Theme.Colors.AccentText))
 
 -- Scale slider
 local scaleSlider = CreateFrame("Slider", nil, settingsPanel, "BackdropTemplate")
@@ -2663,19 +2249,19 @@ scaleSlider:SetValueStep(0.05)
 scaleSlider:SetObeyStepOnDrag(true)
 
 scaleSlider:SetBackdrop({
-    bgFile = "Interface\\Buttons\\WHITE8X8",
-    edgeFile = "Interface\\Buttons\\WHITE8X8",
+    bgFile = Theme.Textures.White,
+    edgeFile = Theme.Textures.White,
     tile = false,
     edgeSize = 2,
     insets = { left = 0, right = 0, top = 0, bottom = 0 }
 })
-scaleSlider:SetBackdropColor(0.1, 0.1, 0.1, 0.9)
-scaleSlider:SetBackdropBorderColor(0.3, 0.3, 0.3, 1)
+scaleSlider:SetBackdropColor(unpack(Theme.Colors.InputFill))
+scaleSlider:SetBackdropBorderColor(unpack(Theme.Colors.ControlBorder))
 
 local scaleThumb = scaleSlider:CreateTexture(nil, "OVERLAY")
 scaleThumb:SetSize(16, 20)
-scaleThumb:SetTexture("Interface\\Buttons\\WHITE8X8")
-scaleThumb:SetVertexColor(0, 0.83, 1, 1)
+scaleThumb:SetTexture(Theme.Textures.White)
+scaleThumb:SetVertexColor(unpack(Theme.Colors.ScaleThumb))
 scaleSlider:SetThumbTexture(scaleThumb)
 
 scaleSlider:SetScript("OnValueChanged", function(self, value)
@@ -2690,40 +2276,40 @@ local scaleInfo = settingsPanel:CreateFontString(nil, "OVERLAY", "GameFontNormal
 scaleInfo:SetPoint("TOP", scaleSlider, "BOTTOM", 0, -10)
 scaleInfo:SetWidth(260)
 scaleInfo:SetJustifyH("CENTER")
-scaleInfo:SetText("|cFF888888Adjust the size of the main window\n(0.5 = 50%, 1.0 = 100%, 1.5 = 150%)\n\n|cFFFFAA00Tip:|r Use 0.5, 0.75, 1.0, or 1.25 for best quality|r")
-scaleInfo:SetFont("Fonts\\FRIZQT__.TTF", 9)
+scaleInfo:SetText(Theme.MarkupText("@{Muted}@Adjust the size of the main window\n(0.5 = 50%, 1.0 = 100%, 1.5 = 150%)\n\n@{Gold}@Tip:|r Use 0.5, 0.75, 1.0, or 1.25 for best quality|r"))
+scaleInfo:SetFont(Theme.Font, Theme.Sizes.Tiny)
 
 -- Reset button
 local resetButton = CreateFrame("Button", nil, settingsPanel, "BackdropTemplate")
 resetButton:SetSize(120, 30)
 resetButton:SetPoint("BOTTOM", settingsPanel, "BOTTOM", 0, 20)
 resetButton:SetBackdrop({
-    bgFile = "Interface\\Buttons\\WHITE8X8",
-    edgeFile = "Interface\\Buttons\\WHITE8X8",
+    bgFile = Theme.Textures.White,
+    edgeFile = Theme.Textures.White,
     tile = false,
     edgeSize = 2,
     insets = { left = 0, right = 0, top = 0, bottom = 0 }
 })
-resetButton:SetBackdropColor(0.8, 0.2, 0.2, 0.3)
-resetButton:SetBackdropBorderColor(0.8, 0.2, 0.2, 0.8)
+resetButton:SetBackdropColor(unpack(Theme.Colors.ResetFill))
+resetButton:SetBackdropBorderColor(unpack(Theme.Colors.ResetBorder))
 
 local resetButtonText = resetButton:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 resetButtonText:SetPoint("CENTER")
 resetButtonText:SetText("Reset to Default")
-resetButtonText:SetFont("Fonts\\FRIZQT__.TTF", 11, "OUTLINE")
+resetButtonText:SetFont(Theme.Font, Theme.Sizes.Label, "OUTLINE")
 
 resetButton:SetScript("OnClick", function()
     scaleSlider:SetValue(1.0)
 end)
 
 resetButton:SetScript("OnEnter", function(self)
-    self:SetBackdropColor(0.8, 0.2, 0.2, 0.5)
-    self:SetBackdropBorderColor(1.0, 0.4, 0.4, 1)
+    self:SetBackdropColor(unpack(Theme.Colors.ResetHoverFill))
+    self:SetBackdropBorderColor(unpack(Theme.Colors.ResetHoverBorder))
 end)
 
 resetButton:SetScript("OnLeave", function(self)
-    self:SetBackdropColor(0.8, 0.2, 0.2, 0.3)
-    self:SetBackdropBorderColor(0.8, 0.2, 0.2, 0.8)
+    self:SetBackdropColor(unpack(Theme.Colors.ResetFill))
+    self:SetBackdropBorderColor(unpack(Theme.Colors.ResetBorder))
 end)
 
 -- ========== HELP TAB CONTENT ==========
@@ -2732,8 +2318,8 @@ local helpPanel = tabPanels[2]
 local helpTitle = helpPanel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 helpTitle:SetPoint("TOP", helpPanel, "TOP", 0, -15)
 helpTitle:SetText("How to Use RPReagentAgent")
-helpTitle:SetFont("Fonts\\FRIZQT__.TTF", 14, "OUTLINE")
-helpTitle:SetTextColor(0, 0.83, 1)
+helpTitle:SetFont(Theme.Font, Theme.Sizes.Button, "OUTLINE")
+helpTitle:SetTextColor(unpack(Theme.Colors.AccentText))
 
 -- Create scroll frame for help content (custom scrollbar like main window)
 local helpScrollFrame = CreateFrame("ScrollFrame", nil, helpPanel)
@@ -2752,15 +2338,15 @@ local helpScrollUpButton = CreateFrame("Button", nil, helpPanel, "BackdropTempla
 helpScrollUpButton:SetSize(16, 16)
 helpScrollUpButton:SetPoint("TOPRIGHT", helpPanel, "TOPRIGHT", -12, -52)
 helpScrollUpButton:SetBackdrop({
-    bgFile = "Interface\\Buttons\\WHITE8X8",
-    edgeFile = "Interface\\Buttons\\WHITE8X8",
+    bgFile = Theme.Textures.White,
+    edgeFile = Theme.Textures.White,
     edgeSize = 2,
 })
-helpScrollUpButton:SetBackdropColor(0.2, 0.2, 0.2, 0.8)
-helpScrollUpButton:SetBackdropBorderColor(0.3, 0.3, 0.3, 1)
+helpScrollUpButton:SetBackdropColor(unpack(Theme.Colors.SmallButtonFill))
+helpScrollUpButton:SetBackdropBorderColor(unpack(Theme.Colors.ControlBorder))
 
 local helpUpArrow = helpScrollUpButton:CreateTexture(nil, "ARTWORK")
-helpUpArrow:SetTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up")
+helpUpArrow:SetTexture(Theme.Textures.ScrollDown)
 helpUpArrow:SetSize(16, 16)
 helpUpArrow:SetPoint("CENTER")
 helpUpArrow:SetRotation(math.rad(180))
@@ -2769,15 +2355,15 @@ local helpScrollDownButton = CreateFrame("Button", nil, helpPanel, "BackdropTemp
 helpScrollDownButton:SetSize(16, 16)
 helpScrollDownButton:SetPoint("BOTTOMRIGHT", helpPanel, "BOTTOMRIGHT", -12, 22)
 helpScrollDownButton:SetBackdrop({
-    bgFile = "Interface\\Buttons\\WHITE8X8",
-    edgeFile = "Interface\\Buttons\\WHITE8X8",
+    bgFile = Theme.Textures.White,
+    edgeFile = Theme.Textures.White,
     edgeSize = 2,
 })
-helpScrollDownButton:SetBackdropColor(0.2, 0.2, 0.2, 0.8)
-helpScrollDownButton:SetBackdropBorderColor(0.3, 0.3, 0.3, 1)
+helpScrollDownButton:SetBackdropColor(unpack(Theme.Colors.SmallButtonFill))
+helpScrollDownButton:SetBackdropBorderColor(unpack(Theme.Colors.ControlBorder))
 
 local helpDownArrow = helpScrollDownButton:CreateTexture(nil, "ARTWORK")
-helpDownArrow:SetTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up")
+helpDownArrow:SetTexture(Theme.Textures.ScrollDown)
 helpDownArrow:SetSize(16, 16)
 helpDownArrow:SetPoint("CENTER")
 
@@ -2786,29 +2372,29 @@ helpScrollBar:SetPoint("TOPRIGHT", helpPanel, "TOPRIGHT", -12, -68)
 helpScrollBar:SetPoint("BOTTOMRIGHT", helpPanel, "BOTTOMRIGHT", -12, 38)
 helpScrollBar:SetWidth(16)
 helpScrollBar:SetBackdrop({
-    bgFile = "Interface\\Buttons\\WHITE8X8",
-    edgeFile = "Interface\\Buttons\\WHITE8X8",
+    bgFile = Theme.Textures.White,
+    edgeFile = Theme.Textures.White,
     edgeSize = 2,
 })
-helpScrollBar:SetBackdropColor(0.1, 0.1, 0.1, 0.8)
-helpScrollBar:SetBackdropBorderColor(0.3, 0.3, 0.3, 1)
+helpScrollBar:SetBackdropColor(unpack(Theme.Colors.ScrollTrackFill))
+helpScrollBar:SetBackdropBorderColor(unpack(Theme.Colors.ControlBorder))
 helpScrollBar:SetOrientation("VERTICAL")
 helpScrollBar:SetValueStep(20)
 helpScrollBar:SetObeyStepOnDrag(false)
 
 -- Scrollbar thumb
 local helpThumb = helpScrollBar:CreateTexture(nil, "OVERLAY")
-helpThumb:SetTexture("Interface\\Buttons\\WHITE8X8")
+helpThumb:SetTexture(Theme.Textures.White)
 helpThumb:SetSize(14, 40)
-helpThumb:SetVertexColor(0.3, 0.3, 0.3, 1)
+helpThumb:SetVertexColor(unpack(Theme.Colors.ScrollThumb))
 helpScrollBar:SetThumbTexture(helpThumb)
 
 -- Thumb hover effect
 helpScrollBar:SetScript("OnEnter", function(self)
-    helpThumb:SetVertexColor(0.5, 0.5, 0.5, 1)
+    helpThumb:SetVertexColor(unpack(Theme.Colors.ScrollThumbHover))
 end)
 helpScrollBar:SetScript("OnLeave", function(self)
-    helpThumb:SetVertexColor(0.3, 0.3, 0.3, 1)
+    helpThumb:SetVertexColor(unpack(Theme.Colors.ScrollThumb))
 end)
 
 helpScrollBar:SetScript("OnValueChanged", function(self, value)
@@ -2833,19 +2419,19 @@ helpScrollDownButton:SetScript("OnClick", function()
 end)
 
 helpScrollUpButton:SetScript("OnEnter", function(self)
-    self:SetBackdropColor(0.3, 0.3, 0.3, 1)
+    self:SetBackdropColor(unpack(Theme.Colors.ScrollButtonHoverFill))
 end)
 
 helpScrollUpButton:SetScript("OnLeave", function(self)
-    self:SetBackdropColor(0.2, 0.2, 0.2, 0.8)
+    self:SetBackdropColor(unpack(Theme.Colors.SmallButtonFill))
 end)
 
 helpScrollDownButton:SetScript("OnEnter", function(self)
-    self:SetBackdropColor(0.3, 0.3, 0.3, 1)
+    self:SetBackdropColor(unpack(Theme.Colors.ScrollButtonHoverFill))
 end)
 
 helpScrollDownButton:SetScript("OnLeave", function(self)
-    self:SetBackdropColor(0.2, 0.2, 0.2, 0.8)
+    self:SetBackdropColor(unpack(Theme.Colors.SmallButtonFill))
 end)
 
 -- Enable mouse wheel on panel
@@ -2861,13 +2447,13 @@ helpText:SetPoint("TOPLEFT", helpScrollChild, "TOPLEFT", 10, -10)
 helpText:SetPoint("TOPRIGHT", helpScrollChild, "TOPRIGHT", -10, -10)
 helpText:SetWidth(370)
 helpText:SetJustifyH("LEFT")
-helpText:SetText([[|cFF00FF00Tracker Tab:|r
+helpText:SetText(Theme.MarkupText([[@{Success}@Tracker Tab:|r
 • Click "Scan" to record your character's reagents
 • View your reagents organized by expansion
 • Search for specific reagents
 • Filter by expansion (All, Classic, TBC, WotLK, Cata, MoP, WoD, Legion, BfA, Shadowlands, Dragonflight, War Within)
 
-|cFF00FF00Recipes Tab:|r
+@{Success}@Recipes Tab:|r
 • Select recipes using checkboxes
 • Enter quantities in the text boxes
 • Click "Check Reagents" to see what you need
@@ -2878,16 +2464,16 @@ helpText:SetText([[|cFF00FF00Tracker Tab:|r
 • Use "Selected Only" to filter to selected recipes
 • Quantities persist across profession window reopening
 
-|cFF00FF00Slash Commands:|r
+@{Success}@Slash Commands:|r
 • /rpreagentagent check - Check reagents for selected recipes
 • /rpreagentagent selected - Show saved selected recipes
 • /rpreagentagent clear - Clear saved selected recipes
 • /rpa check - Short form for check command
 
-|cFF00FF00Macro Support:|r
+@{Success}@Macro Support:|r
 Create a macro with: /rpreagentagent check
-This will check reagents for your selected recipes.]])
-helpText:SetFont("Fonts\\FRIZQT__.TTF", 12)
+This will check reagents for your selected recipes.]]))
+helpText:SetFont(Theme.Font, Theme.Sizes.Body)
 helpText:SetWordWrap(true)
 
 -- Update scrollbar min/max values when content is loaded
@@ -2912,8 +2498,8 @@ local aboutPanel = tabPanels[3]
 local aboutTitle = aboutPanel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 aboutTitle:SetPoint("TOP", aboutPanel, "TOP", 0, -15)
 aboutTitle:SetText("About RPReagentAgent")
-aboutTitle:SetFont("Fonts\\FRIZQT__.TTF", 14, "OUTLINE")
-aboutTitle:SetTextColor(0, 0.83, 1)
+aboutTitle:SetFont(Theme.Font, Theme.Sizes.Button, "OUTLINE")
+aboutTitle:SetTextColor(unpack(Theme.Colors.AccentText))
 
 -- Create scroll frame for about content (custom scrollbar like main window)
 local aboutScrollFrame = CreateFrame("ScrollFrame", nil, aboutPanel)
@@ -2932,15 +2518,15 @@ local aboutScrollUpButton = CreateFrame("Button", nil, aboutPanel, "BackdropTemp
 aboutScrollUpButton:SetSize(16, 16)
 aboutScrollUpButton:SetPoint("TOPRIGHT", aboutPanel, "TOPRIGHT", -12, -52)
 aboutScrollUpButton:SetBackdrop({
-    bgFile = "Interface\\Buttons\\WHITE8X8",
-    edgeFile = "Interface\\Buttons\\WHITE8X8",
+    bgFile = Theme.Textures.White,
+    edgeFile = Theme.Textures.White,
     edgeSize = 2,
 })
-aboutScrollUpButton:SetBackdropColor(0.2, 0.2, 0.2, 0.8)
-aboutScrollUpButton:SetBackdropBorderColor(0.3, 0.3, 0.3, 1)
+aboutScrollUpButton:SetBackdropColor(unpack(Theme.Colors.SmallButtonFill))
+aboutScrollUpButton:SetBackdropBorderColor(unpack(Theme.Colors.ControlBorder))
 
 local aboutUpArrow = aboutScrollUpButton:CreateTexture(nil, "ARTWORK")
-aboutUpArrow:SetTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up")
+aboutUpArrow:SetTexture(Theme.Textures.ScrollDown)
 aboutUpArrow:SetSize(16, 16)
 aboutUpArrow:SetPoint("CENTER")
 aboutUpArrow:SetRotation(math.rad(180))
@@ -2949,15 +2535,15 @@ local aboutScrollDownButton = CreateFrame("Button", nil, aboutPanel, "BackdropTe
 aboutScrollDownButton:SetSize(16, 16)
 aboutScrollDownButton:SetPoint("BOTTOMRIGHT", aboutPanel, "BOTTOMRIGHT", -12, 22)
 aboutScrollDownButton:SetBackdrop({
-    bgFile = "Interface\\Buttons\\WHITE8X8",
-    edgeFile = "Interface\\Buttons\\WHITE8X8",
+    bgFile = Theme.Textures.White,
+    edgeFile = Theme.Textures.White,
     edgeSize = 2,
 })
-aboutScrollDownButton:SetBackdropColor(0.2, 0.2, 0.2, 0.8)
-aboutScrollDownButton:SetBackdropBorderColor(0.3, 0.3, 0.3, 1)
+aboutScrollDownButton:SetBackdropColor(unpack(Theme.Colors.SmallButtonFill))
+aboutScrollDownButton:SetBackdropBorderColor(unpack(Theme.Colors.ControlBorder))
 
 local aboutDownArrow = aboutScrollDownButton:CreateTexture(nil, "ARTWORK")
-aboutDownArrow:SetTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up")
+aboutDownArrow:SetTexture(Theme.Textures.ScrollDown)
 aboutDownArrow:SetSize(16, 16)
 aboutDownArrow:SetPoint("CENTER")
 
@@ -2966,29 +2552,29 @@ aboutScrollBar:SetPoint("TOPRIGHT", aboutPanel, "TOPRIGHT", -12, -68)
 aboutScrollBar:SetPoint("BOTTOMRIGHT", aboutPanel, "BOTTOMRIGHT", -12, 38)
 aboutScrollBar:SetWidth(16)
 aboutScrollBar:SetBackdrop({
-    bgFile = "Interface\\Buttons\\WHITE8X8",
-    edgeFile = "Interface\\Buttons\\WHITE8X8",
+    bgFile = Theme.Textures.White,
+    edgeFile = Theme.Textures.White,
     edgeSize = 2,
 })
-aboutScrollBar:SetBackdropColor(0.1, 0.1, 0.1, 0.8)
-aboutScrollBar:SetBackdropBorderColor(0.3, 0.3, 0.3, 1)
+aboutScrollBar:SetBackdropColor(unpack(Theme.Colors.ScrollTrackFill))
+aboutScrollBar:SetBackdropBorderColor(unpack(Theme.Colors.ControlBorder))
 aboutScrollBar:SetOrientation("VERTICAL")
 aboutScrollBar:SetValueStep(20)
 aboutScrollBar:SetObeyStepOnDrag(false)
 
 -- Scrollbar thumb
 local aboutThumb = aboutScrollBar:CreateTexture(nil, "OVERLAY")
-aboutThumb:SetTexture("Interface\\Buttons\\WHITE8X8")
+aboutThumb:SetTexture(Theme.Textures.White)
 aboutThumb:SetSize(14, 40)
-aboutThumb:SetVertexColor(0.3, 0.3, 0.3, 1)
+aboutThumb:SetVertexColor(unpack(Theme.Colors.ScrollThumb))
 aboutScrollBar:SetThumbTexture(aboutThumb)
 
 -- Thumb hover effect
 aboutScrollBar:SetScript("OnEnter", function(self)
-    aboutThumb:SetVertexColor(0.5, 0.5, 0.5, 1)
+    aboutThumb:SetVertexColor(unpack(Theme.Colors.ScrollThumbHover))
 end)
 aboutScrollBar:SetScript("OnLeave", function(self)
-    aboutThumb:SetVertexColor(0.3, 0.3, 0.3, 1)
+    aboutThumb:SetVertexColor(unpack(Theme.Colors.ScrollThumb))
 end)
 
 aboutScrollBar:SetScript("OnValueChanged", function(self, value)
@@ -3013,19 +2599,19 @@ aboutScrollDownButton:SetScript("OnClick", function()
 end)
 
 aboutScrollUpButton:SetScript("OnEnter", function(self)
-    self:SetBackdropColor(0.3, 0.3, 0.3, 1)
+    self:SetBackdropColor(unpack(Theme.Colors.ScrollButtonHoverFill))
 end)
 
 aboutScrollUpButton:SetScript("OnLeave", function(self)
-    self:SetBackdropColor(0.2, 0.2, 0.2, 0.8)
+    self:SetBackdropColor(unpack(Theme.Colors.SmallButtonFill))
 end)
 
 aboutScrollDownButton:SetScript("OnEnter", function(self)
-    self:SetBackdropColor(0.3, 0.3, 0.3, 1)
+    self:SetBackdropColor(unpack(Theme.Colors.ScrollButtonHoverFill))
 end)
 
 aboutScrollDownButton:SetScript("OnLeave", function(self)
-    self:SetBackdropColor(0.2, 0.2, 0.2, 0.8)
+    self:SetBackdropColor(unpack(Theme.Colors.SmallButtonFill))
 end)
 
 -- Enable mouse wheel on panel
@@ -3041,14 +2627,14 @@ aboutText:SetPoint("TOPLEFT", aboutScrollChild, "TOPLEFT", 10, -10)
 aboutText:SetPoint("TOPRIGHT", aboutScrollChild, "TOPRIGHT", -10, -10)
 aboutText:SetWidth(370)
 aboutText:SetJustifyH("LEFT")
-aboutText:SetText([[|cFF00FF00Version:|r 2.2.11
+aboutText:SetText(Theme.MarkupText([[@{Success}@Version:|r 2.2.11
 
-|cFF00FF00Author:|r Lil_Shorty
+@{Success}@Author:|r Lil_Shorty
 
-|cFF00FF00Description:|r
+@{Success}@Description:|r
 RPReagentAgent is a World of Warcraft addon that helps you manage your crafting reagents across your bags, bank, and reagent bank.
 
-|cFF00FF00Features:|r
+@{Success}@Features:|r
 • Track reagents across all characters
 • Check if you have enough reagents for crafting
 • Withdraw recipe materials from bank
@@ -3056,20 +2642,20 @@ RPReagentAgent is a World of Warcraft addon that helps you manage your crafting 
 • Recipe selection with quantity persistence
 • Macro support for quick reagent checking
 
-|cFF00FF00Saved Variables:|r
+@{Success}@Saved Variables:|r
 • RPReagentAgentTrackerDB (Account-wide)
   - UI scale settings
   - Character reagent data
-  
+
 • RPReagentAgentDB (Per-character)
   - Recipe cache
   - Selected recipes
   - Recipe quantities
   - Minimap button position
 
-|cFF00FF00Changelog:|r
-See CHANGELOG.md for full version history.]])
-aboutText:SetFont("Fonts\\FRIZQT__.TTF", 12)
+@{Success}@Changelog:|r
+See CHANGELOG.md for full version history.]]))
+aboutText:SetFont(Theme.Font, Theme.Sizes.Body)
 aboutText:SetWordWrap(true)
 
 -- Update scrollbar min/max values when content is loaded
@@ -3103,14 +2689,14 @@ function RPReagentAgentGUI.InitializeScale()
     if not RPReagentAgentTrackerDB.scale then
         RPReagentAgentTrackerDB.scale = 1.0
     end
-    
+
     -- Apply scale with pixel-perfect positioning
     local uiScale = UIParent:GetEffectiveScale()
     mainFrame:SetScale(RPReagentAgentTrackerDB.scale)
-    
+
     -- Force frame to snap to pixel grid to prevent blurry borders
     mainFrame:SetClampedToScreen(true)
-    
+
     if RPReagentAgentGUI.scaleSlider then
         RPReagentAgentGUI.scaleSlider:SetValue(RPReagentAgentTrackerDB.scale)
     end

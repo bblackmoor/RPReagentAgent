@@ -26,9 +26,9 @@ class VersionTests(unittest.TestCase):
         self.git("config", "core.autocrlf", "false")
         self.git("config", "commit.gpgsign", "false")
         self.git("config", "core.hooksPath", ".test-no-hooks")
-        self.write(release.TOC, "## Version: 0.1.1\nCore.lua\n")
+        self.write(release.TOC, "## Version: 0.1.1\ncore/Core.lua\n")
         self.write(release.CHANGELOG, "# RP Reagent Agent Changelog\n\n## 0.1.1 — Initial\n\n- Original notes.\n")
-        self.write("RPReagentAgent/Core.lua", "-- initial\n")
+        self.write("RPReagentAgent/core/Core.lua", "-- initial\n")
         self.git("add", ".")
         self.git("commit", "-qm", "Initial")
 
@@ -44,8 +44,8 @@ class VersionTests(unittest.TestCase):
             stream.write(text)
 
     def staged_change(self):
-        self.write("RPReagentAgent/Core.lua", "-- updated\n")
-        self.git("add", "RPReagentAgent/Core.lua")
+        self.write("RPReagentAgent/core/Core.lua", "-- updated\n")
+        self.git("add", "RPReagentAgent/core/Core.lua")
 
     def check_version(self, expected):
         self.assertEqual(release.validate(release.index(release.TOC), release.index(release.CHANGELOG))[0], expected)
@@ -54,14 +54,14 @@ class VersionTests(unittest.TestCase):
         self.staged_change()
         self.assertEqual(release.prepare(), "0.1.2")
         self.check_version("0.1.2")
-        self.assertIn("- Update \x60RPReagentAgent/Core.lua\x60.", release.index(release.CHANGELOG))
+        self.assertIn("- Update \x60RPReagentAgent/core/Core.lua\x60.", release.index(release.CHANGELOG))
         self.assertIn("- Original notes.", release.index(release.CHANGELOG))
         self.assertNotIn(b"\r\n", (self.root / release.TOC).read_bytes())
         self.assertEqual(self.git("diff", "--name-only"), "")
         self.git("commit", "-qm", "Prepared")
         self.assertEqual(self.git("rev-list", "--count", "HEAD"), "2")
-        self.write("RPReagentAgent/Core.lua", "-- next change\n")
-        self.git("add", "RPReagentAgent/Core.lua")
+        self.write("RPReagentAgent/core/Core.lua", "-- next change\n")
+        self.git("add", "RPReagentAgent/core/Core.lua")
         self.assertEqual(release.prepare(), "0.1.3")
 
     def test_handwritten_unreleased_notes(self):
@@ -76,7 +76,7 @@ class VersionTests(unittest.TestCase):
 
     def test_explicit_matching_version_preserved(self):
         self.staged_change()
-        self.write(release.TOC, "## Version: 0.2.42\nCore.lua\n")
+        self.write(release.TOC, "## Version: 0.2.42\ncore/Core.lua\n")
         self.write(release.CHANGELOG, "## 0.2.42 — Manual build\n\n- Custom notes.\n\n" + release.read(release.CHANGELOG))
         self.git("add", release.TOC, release.CHANGELOG)
         self.assertEqual(release.prepare(), "0.2.42")
@@ -125,8 +125,8 @@ class VersionTests(unittest.TestCase):
                 release.ROOT = old
 
     def staged_change_at(self, root):
-        (root / "RPReagentAgent/Core.lua").write_text("-- changed\n", encoding="utf-8")
-        subprocess.run(["git", "add", "RPReagentAgent/Core.lua"], cwd=root, check=True)
+        (root / "RPReagentAgent/core/Core.lua").write_text("-- changed\n", encoding="utf-8")
+        subprocess.run(["git", "add", "RPReagentAgent/core/Core.lua"], cwd=root, check=True)
 
     def test_mismatched_metadata_and_tag_rejected(self):
         toc = release.read(release.TOC)
@@ -153,7 +153,7 @@ class VersionTests(unittest.TestCase):
         expected = release.expected_files(toc)
         self.assertEqual(set(expected), {
             "RPReagentAgent/RPReagentAgent.toc",
-            "RPReagentAgent/Core.lua",
+            "RPReagentAgent/core/Core.lua",
             "RPReagentAgent/media/icon.tga",
             "RPReagentAgent/CHANGELOG.md",
             "RPReagentAgent/LICENSE",

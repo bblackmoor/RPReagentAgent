@@ -34,8 +34,9 @@ jobs:
         run: |
           git show --format= --check HEAD
           python3 -m unittest discover -s tests -p 'test_*.py'
-          for file in RPReagentAgent/Core.lua RPReagentAgent/TransferQueue.lua RPReagentAgent/GUI.lua; do luac5.1 -p "$file"; done
+          find RPReagentAgent/core RPReagentAgent/ui -name '*.lua' -print0 | xargs -0 -n 1 luac5.1 -p
           lua5.1 tests/transfer_queue_test.lua
+          lua5.1 tests/layers_test.lua
       - name: Build and verify addon ZIP
         run: |
           python3 scripts/validate_release.py --package

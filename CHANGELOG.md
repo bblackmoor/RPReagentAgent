@@ -1,5 +1,29 @@
 # RP Reagent Agent Changelog
 
+## 0.1.6 — 2026-12-26
+
+- Update `.github/workflows/release.yml`.
+- Update `README.md`.
+- Remove `RPReagentAgent/Core.lua`.
+- Remove `RPReagentAgent/GUI.lua`.
+- Remove `RPReagentAgent/TransferQueue.lua`.
+- Add `RPReagentAgent/core/Controller.lua`.
+- Add `RPReagentAgent/core/Core.lua`.
+- Add `RPReagentAgent/core/TransferQueue.lua`.
+- Remove `RPReagentAgent/media/RBM_64x64.tga`.
+- Remove `RPReagentAgent/media/RBM_64x64_transparent.tga`.
+- Add `RPReagentAgent/media/icon.tga`.
+- Add `RPReagentAgent/ui/GUI.lua`.
+- Add `RPReagentAgent/ui/Minimap.lua`.
+- Add `RPReagentAgent/ui/Theme.lua`.
+- Add `RPReagentAgent/ui/Widgets.lua`.
+- Add `docs/architecture.md`.
+- Add `media/icon-1200.png`.
+- Add `media/icon-1200.psd`.
+- Add `tests/layers_test.lua`.
+- Update `tests/test_release_metadata.py`.
+- Update `tests/transfer_queue_test.lua`.
+
 ## 0.1.5 — 2026-12-26
 
 - Update `.gitattributes`.

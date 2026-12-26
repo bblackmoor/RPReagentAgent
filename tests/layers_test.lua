@@ -1,0 +1,217 @@
+-- Load the actual TOC in order with a small WoW frame stub.
+-- This catches missing dependencies and tests application behavior without a client.
+local log = print
+print = function() end
+local frames = {}
+local MT = {}
+local methods = {}
+MT.__index = function(_, key)
+    if methods[key] then return methods[key] end
+    if type(key) == "string" and (key:match("^Set") or key:match("^Enable") or key:match("^Register")
+            or key:match("^Unregister") or key:match("^Clear") or key == "StartMoving"
+            or key == "StopMovingOrSizing" or key == "LockHighlight" or key == "UnlockHighlight") then
+        return function() end
+    end
+    return nil
+end
+local function object(kind, name, parent, region)
+    local o = setmetatable({kind=kind, name=name, scripts={}, children={}, regions={},
+        shown=true, text="", checked=false, width=320, height=180, value=0, min=0, max=100}, MT)
+    if parent then
+        local dest = region and parent.regions or parent.children
+        dest[#dest+1] = o
+    end
+    o.parent = parent
+    if name then _G[name] = o end
+    if not region then frames[#frames+1] = o end
+    return o
+end
+function methods:CreateFontString(name) return object("FontString", name, self, true) end
+function methods:CreateTexture(name) return object("Texture", name, self, true) end
+function methods:SetScript(key, fn) self.scripts[key] = fn end
+function methods:GetScript(key) return self.scripts[key] end
+function methods:HookScript(key, fn)
+    local old = self.scripts[key]
+    self.scripts[key] = function(...) if old then old(...) end; fn(...) end
+end
+function methods:SetSize(w,h) self.width=w; self.height=h end
+function methods:SetWidth(w) self.width=w end
+function methods:SetHeight(h) self.height=h end
+function methods:GetWidth() return self.width end
+function methods:GetHeight() return self.height end
+function methods:GetFrameLevel() return self.level or 1 end
+function methods:SetFrameLevel(n) self.level=n end
+function methods:SetText(text) self.text=text end
+function methods:GetText() return self.text end
+function methods:SetChecked(checked) self.checked=not not checked end
+function methods:GetChecked() return self.checked end
+function methods:Show() self.shown=true end
+function methods:Hide() self.shown=false end
+function methods:IsShown() return self.shown end
+function methods:IsVisible() return self.shown end
+function methods:SetBackdropColor(...) self.fill={...} end
+function methods:SetBackdropBorderColor(...) self.border={...} end
+function methods:SetTextColor(...) self.textColor={...} end
+function methods:SetTexture(path) self.texture=path end
+function methods:SetFont(...) self.font={...} end
+function methods:GetChildren() return unpack(self.children) end
+function methods:GetRegions() return unpack(self.regions) end
+function methods:GetObjectType() return self.kind end
+function methods:GetValue() return self.value end
+function methods:SetValue(v) self.value=v end
+function methods:GetMinMaxValues() return self.min,self.max end
+function methods:SetMinMaxValues(a,b) self.min=a;self.max=b end
+function methods:GetVerticalScroll() return self.scroll or 0 end
+function methods:SetVerticalScroll(v) self.scroll=v end
+function methods:GetCenter() return 0,0 end
+function methods:GetEffectiveScale() return 1 end
+function methods:SetScale(s) self.scale=s end
+function methods:GetName() return self.name end
+function methods:GetStringHeight() return 16 end
+function methods:GetStringWidth() return #self.text * 6 end
+function methods:SetParent(p) self.parent=p end
+function methods:RegisterEvent(event)
+    self.events=self.events or {}; self.events[event]=true
+end
+function methods:UnregisterEvent(event) if self.events then self.events[event]=nil end end
+function CreateFrame(kind, name, parent) return object(kind,name,parent) end
+UIParent=CreateFrame("Frame","UIParent")
+Minimap=CreateFrame("Frame","Minimap")
+GameTooltip=CreateFrame("Frame","GameTooltip")
+UISpecialFrames={}
+SlashCmdList={}
+StaticPopupDialogs={}
+RPReagentAgentDB={}
+RPReagentAgentTrackerDB={}
+function UnitName() return "Test" end
+function GetRealmName() return "Realm" end
+function GetTime() return 1 end
+C_Timer={After=function() end}
+local itemNames={[10]="Silverleaf",[20]="Copper Ore"}
+local requested={}
+C_Item={RequestLoadItemDataByID=function(id) requested[#requested+1]=id end,
+    GetItemInfo=function(id) return itemNames[id] end}
+date=os.date
+
+local n=0
+for line in io.lines("RPReagentAgent/RPReagentAgent.toc") do
+    local path=line:match("^%s*([^#%s][^%s]*%.lua)%s*$")
+    if path then
+        assert(loadfile("RPReagentAgent/"..path))()
+        n=n+1
+    end
+end
+assert(n==7,"Unexpected TOC module count: "..n)
+local Agent=RPReagentAgent
+local Controller=assert(Agent.Controller)
+local Theme=assert(Agent.Theme)
+local Widgets=assert(Agent.Widgets)
+local main=assert(RPReagentAgentMainFrame)
+local minimap=assert(RPReagentAgentMinimapButton)
+local settings=assert(RPReagentAgentSettingsFrame)
+
+assert(not main:IsShown())
+assert(Controller.NotifyView("Show") and main:IsShown())
+assert(Controller.NotifyView("Hide") and not main:IsShown())
+minimap.scripts.OnClick(minimap,"LeftButton")
+assert(main:IsShown())
+minimap.scripts.OnClick(minimap,"RightButton")
+assert(settings:IsShown())
+assert(Controller.NotifyView("Hide"))
+assert(not Controller.NotifyView("NoSuchMethod"))
+Agent.OnTransferProgress(true,"Deposit: 2/3 stacks")
+Agent.OnTransferProgress(false,"Done")
+
+-- Fire initial load handlers to catch bad dependencies or saved state access.
+for _, frame in ipairs(frames) do
+    if frame.events and frame.events.ADDON_LOADED and frame.scripts.OnEvent then
+        frame.scripts.OnEvent(frame,"ADDON_LOADED","RPReagentAgent")
+    end
+end
+assert(Controller.GetMinimapPosition().x < 0)
+Controller.SaveMinimapPosition(3,4)
+assert(Controller.GetMinimapPosition().x==3 and RPReagentAgentTrackerDB.minimapButton.y==4)
+
+-- Shared widget appearance and a callback independent of application state.
+assert(Theme.MarkupText("@{Accent}@Example|r")=="|cFF00D4FFExample|r")
+assert(Theme.Font=="Fonts\\FRIZQT__.TTF")
+local active=false
+local clicked=false
+local tab=Widgets.CreateTab(main,"Demo",0,function() clicked=true;active=true end,function() return active end)
+tab:UpdateAppearance(false)
+assert(tab.border[1]==0.3 and tab.fill[4]==0.5)
+tab.scripts.OnClick(tab)
+assert(clicked and active)
+tab.scripts.OnLeave(tab)
+assert(tab.border[2]==0.53 and tab.fill[3]==1)
+
+-- Domain queries do not need a frame. Match the original Boolean combinations.
+local recipe={recipeName="Silverleaf Tonic",expansion="Classic",isLearned=true,isCollectible=true,isCollected=false}
+local filters={showLearned=true,showUnlearned=true,showCollected=false,showNotCollected=false,
+    expansion="Classic",searchText="",showSelectedOnly=false}
+assert(Controller.RecipeMatches(recipe,filters,true))
+filters.showUnlearned=false; assert(Controller.RecipeMatches(recipe,filters,true))
+filters.showLearned=false; assert(not Controller.RecipeMatches(recipe,filters,true))
+filters.showUnlearned=true; assert(not Controller.RecipeMatches(recipe,filters,true))
+filters.showLearned=true;filters.showCollected=true;assert(not Controller.RecipeMatches(recipe,filters,true))
+filters.showNotCollected=true;assert(Controller.RecipeMatches(recipe,filters,true))
+filters.showCollected=false;assert(Controller.RecipeMatches(recipe,filters,true))
+recipe.isCollectible=false;assert(not Controller.RecipeMatches(recipe,filters,true))
+filters.showNotCollected=false;assert(Controller.RecipeMatches(recipe,filters,true))
+filters.searchText="silverleaf";assert(Controller.RecipeMatches(recipe,filters,true))
+filters.searchText="no match";assert(not Controller.RecipeMatches(recipe,filters,true))
+filters.searchText="";filters.expansion="Midnight";assert(not Controller.RecipeMatches(recipe,filters,true))
+filters.expansion="Classic";assert(not Controller.RecipeMatches(recipe,filters,false))
+
+local entries=Controller.BuildRecipeSelection({
+    {id=1,quantityText="",name="Default"},
+    {id=2,quantityText="4",name="Four"},
+    {id=3,quantityText="0"},
+    {id=4,quantityText="-1"}
+})
+assert(#entries==2 and entries[1].quantity==1 and entries[2].quantity==4)
+local result
+Agent.CheckCraftingReagents=function(_, selected) result=selected end
+Agent.WithdrawExactRecipeAmounts=function(_, selected) result="exact"..#selected end
+Agent.WithdrawAllRecipeReagents=function(_, selected) result="all"..#selected end
+assert(not Controller.CheckRecipes({}))
+assert(Controller.CheckRecipes(entries) and result==entries)
+assert(Controller.WithdrawRecipes(entries,true) and result=="exact2")
+assert(Controller.WithdrawRecipes(entries,false) and result=="all2")
+assert(not Controller.WithdrawRecipes({},false))
+
+local data={bags={[10]=5},reagentBank={[20]=2},bank={[30]=1}}
+assert(Controller.TrackerCharacterMatches(data,"silverleaf"))
+assert(Controller.TrackerCharacterMatches(data,"copper"))
+assert(not Controller.TrackerCharacterMatches(data,"unknown"))
+assert(Controller.TrackerCharacterMatches(data,""))
+local bags,reagents,bank=Controller.GetTrackerTotals(data)
+assert(bags==1 and reagents==1 and bank==1)
+assert(Controller.GetTrackerItemName(123)=="Item #123")
+assert(Controller.GetTrackerCharacterKeys({z={},A={}})[1]=="A")
+
+RPReagentAgentTrackerDB.characterRecipes={
+    ["Zephyr-Realm"]={Alchemy={}, Blacksmithing={}},
+    ["Ana-Realm"]={Mining={}}
+}
+local toons=Controller.GetAllToonsWithProfessions()
+assert(#toons==3 and toons[1].value=="Ana-Realm" and toons[2].value=="Test-Realm")
+local professions=Controller.GetProfessionsForToon("Zephyr-Realm")
+assert(#professions==3 and professions[2].value=="Alchemy")
+
+-- Ensure the real recipe viewer can build a row and dispatch the original public callback.
+RPReagentAgentGUI.PopulateRecipeList({{name="Silverleaf Tonic",id=1,isLearned=true,
+    expansion="Classic",reagents={}}},"Alchemy")
+local seen=false
+for _, frame in ipairs(frames) do
+    if frame.recipeID==1 then
+        seen=true
+        assert(frame.label:GetText()=="Silverleaf Tonic")
+        frame.checkbox:SetChecked(true)
+        frame.quantityBox:SetText("3")
+    end
+end
+assert(seen)
+RPReagentAgentGUI.TriggerReagentCheck()
+assert(type(result)=="table" and result[1].id==1 and result[1].quantity==3)
+log("All layer tests passed: TOC, theme, widgets, minimap, view routing, recipe selection and tracker queries.")

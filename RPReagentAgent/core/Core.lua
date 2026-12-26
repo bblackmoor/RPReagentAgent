@@ -1,5 +1,11 @@
 RPReagentAgent = {}
 
+-- Application events are forwarded by the controller to the currently attached view.
+local function NotifyView(action, ...)
+    local controller = RPReagentAgent.Controller
+    return controller and controller.NotifyView(action, ...)
+end
+
 RPReagentAgentDB = RPReagentAgentDB or {}
 
 -- Recipe cache per profession
@@ -53,11 +59,11 @@ RPReagentAgent.RecipeSources = {
     --     coords = "X, Y" (optional),
     --     notes = "Additional info" (optional)
     -- }
-    
+
     -- Example entries (replace with actual recipe IDs as discovered):
     -- These are placeholder examples - actual recipe IDs need to be added
     -- Users can look up recipe IDs on Wowhead and contribute them
-    
+
     -- To add your own recipe sources:
     -- 1. Find the recipe ID (hover over recipe in-game or check Wowhead)
     -- 2. Add an entry following the format above
@@ -66,22 +72,22 @@ RPReagentAgent.RecipeSources = {
 
 local function IsReagent(itemID)
     if not itemID then return false end
-    
-    local itemName, itemLink, itemQuality, itemLevel, itemMinLevel, itemType, itemSubType, 
+
+    local itemName, itemLink, itemQuality, itemLevel, itemMinLevel, itemType, itemSubType,
           itemStackCount, itemEquipLoc, iconFileDataID, sellPrice, classID, subclassID = C_Item.GetItemInfo(itemID)
-    
+
     if not classID then return false end
-    
+
     -- Exclude actual weapons (classID 2) and armor (classID 4)
     if classID == 2 or classID == 4 then
         return false
     end
-    
+
     -- Exclude profession tools (fishing poles, mining picks, etc.)
     if itemEquipLoc == "INVTYPE_PROFESSION_TOOL" then
         return false
     end
-    
+
     if classID == 7 or classID == 19 then
         return true
     end
@@ -105,23 +111,23 @@ local expansionIDMap = {
 
 local function GetItemExpansion(itemID)
     if not itemID then return "Classic" end
-    
+
     -- C_Item.GetItemInfo returns: name, link, quality, iLevel, reqLevel, class, subclass, maxStack, equipSlot, texture, vendorPrice, classID, subclassID, bindType, expacID, setID, isCraftingReagent
     local _, _, _, _, _, _, _, _, _, _, _, _, _, _, expansionID = C_Item.GetItemInfo(itemID)
-    
+
     if expansionID and expansionIDMap[expansionID] then
         return expansionIDMap[expansionID]
     end
-    
+
     return "Classic"
 end
 
 local function MatchesExpansionFilter(itemID, selectedExpansions)
     if not itemID then return false end
-    
+
     -- If no expansions selected, include everything
     if not selectedExpansions or not next(selectedExpansions) then return true end
-    
+
     local itemExpansion = GetItemExpansion(itemID)
     -- Check if item's expansion is in the selected list
     return selectedExpansions[itemExpansion] == true
@@ -145,35 +151,35 @@ local professionSubTypeMap = {
 
 local function GetItemProfession(itemID)
     if not itemID then return nil end
-    
-    local itemName, itemLink, itemQuality, itemLevel, itemMinLevel, itemType, itemSubType, 
+
+    local itemName, itemLink, itemQuality, itemLevel, itemMinLevel, itemType, itemSubType,
           itemStackCount, itemEquipLoc, iconFileDataID, sellPrice, classID, subclassID = C_Item.GetItemInfo(itemID)
-    
+
     if not classID or not subclassID then return nil end
-    
+
     -- Only process Trade Goods (classID 7) and Reagents (classID 19)
     if classID ~= 7 and classID ~= 19 then
         return nil
     end
-    
+
     -- Map subclassID to trade good category
     for key, data in pairs(RPReagentAgent.TradeGoodsData) do
         if key ~= "All" and data.subclassID == subclassID then
             return key
         end
     end
-    
+
     return "Other"
 end
 
 local function MatchesProfessionFilter(itemID, professionFilter)
     if not itemID or professionFilter == "All" then return true end
-    
+
     local tradeGoodCategory = GetItemProfession(itemID)
     if not tradeGoodCategory then
         return false
     end
-    
+
     -- Map professions to their relevant trade goods categories
     local professionToTradeGoods = {
         ["Alchemy"] = {"Herbs", "Elemental", "Cooking"},
@@ -190,7 +196,7 @@ local function MatchesProfessionFilter(itemID, professionFilter)
         ["Cooking"] = {"Cooking"},
         ["Fishing"] = {"Cooking"}
     }
-    
+
     local validCategories = professionToTradeGoods[professionFilter]
     if validCategories then
         for _, category in ipairs(validCategories) do
@@ -199,19 +205,19 @@ local function MatchesProfessionFilter(itemID, professionFilter)
             end
         end
     end
-    
+
     return false
 end
 
 local function ShouldExcludeItem(itemID, excludedProfessions)
     -- If no checkboxes are checked, include everything
     if not itemID or not excludedProfessions or not next(excludedProfessions) then return false end
-    
+
     local itemProfession = GetItemProfession(itemID)
     if not itemProfession then
         return false
     end
-    
+
     -- INVERTED LOGIC: Exclude if NOT checked (unchecked items are excluded)
     -- If the item's trade good is NOT in the list (or is nil), it should be excluded
     return excludedProfessions[itemProfession] ~= true
@@ -305,7 +311,7 @@ SLASH_RPREAGENTAGENT2 = "/rpreagentagent"
 SlashCmdList["RPREAGENTAGENT"] = function(msg)
     local command, arg1, arg2 = strsplit(" ", msg)
     command = command and command:lower() or ""
-    
+
     if command == "deposit" then
         RPReagentAgent:DepositReagents(arg1, arg2)
     elseif command == "withdraw" then
@@ -315,106 +321,20 @@ SlashCmdList["RPREAGENTAGENT"] = function(msg)
         if RPReagentAgentDB then
             RPReagentAgentDB.cachedRecipes = nil
         end
-        if RPReagentAgentGUI and RPReagentAgentGUI.PopulateRecipeList then
-            RPReagentAgentGUI.PopulateRecipeList(nil)
-        end
+        NotifyView("PopulateRecipeList", nil)
         print("|cFF00FF00RPReagentAgent:|r Recipe cache cleared!")
     else
-        if RPReagentAgentGUI and RPReagentAgentGUI.Toggle then
-            RPReagentAgentGUI.Toggle()
-        end
+        NotifyView("Toggle")
     end
 end
-
-local minimapButton = CreateFrame("Button", "RPReagentAgentMinimapButton", Minimap)
-minimapButton:SetSize(32, 32)
-minimapButton:SetFrameStrata("MEDIUM")
-minimapButton:SetFrameLevel(8)
-
--- Set default position initially (will be updated in ADDON_LOADED when SavedVariables are loaded)
-local defaultAngle = math.rad(225)
-local defaultRadius = 100
-minimapButton:SetPoint("CENTER", Minimap, "CENTER", math.cos(defaultAngle) * defaultRadius, math.sin(defaultAngle) * defaultRadius)
-minimapButton:SetMovable(true)
-minimapButton:EnableMouse(true)
-minimapButton:RegisterForDrag("LeftButton")
-minimapButton:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-
-local icon = minimapButton:CreateTexture(nil, "BACKGROUND")
-icon:SetTexture("Interface\\AddOns\\RPReagentAgent\\media\\RBM_64x64")
-icon:SetSize(20, 20)
-icon:SetPoint("CENTER", 0, 1)
-
-local border = minimapButton:CreateTexture(nil, "OVERLAY")
-border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
-border:SetSize(52, 52)
-border:SetPoint("TOPLEFT", 0, 0)
-
-minimapButton:SetScript("OnDragStart", function(self)
-    if IsAltKeyDown() then
-        self:LockHighlight()
-        self:SetScript("OnUpdate", function(self)
-            local mx, my = Minimap:GetCenter()
-            local px, py = GetCursorPosition()
-            local scale = Minimap:GetEffectiveScale()
-            px, py = px / scale, py / scale
-            
-            local angle = math.atan2(py - my, px - mx)
-            local x = math.cos(angle) * 100
-            local y = math.sin(angle) * 100
-            
-            self:ClearAllPoints()
-            self:SetPoint("CENTER", Minimap, "CENTER", x, y)
-        end)
-    end
-end)
-
-minimapButton:SetScript("OnDragStop", function(self)
-    self:UnlockHighlight()
-    self:SetScript("OnUpdate", nil)
-
-    -- Save the new position (account-wide)
-    local mx, my = Minimap:GetCenter()
-    local bx, by = self:GetCenter()
-    local x = bx - mx
-    local y = by - my
-
-    if not RPReagentAgentTrackerDB then RPReagentAgentTrackerDB = {} end
-    RPReagentAgentTrackerDB.minimapButton = { x = x, y = y }
-end)
-
-minimapButton:SetScript("OnClick", function(self, button)
-    if button == "LeftButton" then
-        if RPReagentAgentGUI and RPReagentAgentGUI.Toggle then
-            RPReagentAgentGUI.Toggle()
-        end
-    elseif button == "RightButton" then
-        if RPReagentAgentGUI and RPReagentAgentGUI.ToggleSettings then
-            RPReagentAgentGUI.ToggleSettings()
-        end
-    end
-end)
-
-minimapButton:SetScript("OnEnter", function(self)
-    GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-    GameTooltip:SetText("RPReagentAgent", 1, 1, 1)
-    GameTooltip:AddLine("Left-click to open", 0.8, 0.8, 0.8)
-    GameTooltip:AddLine("Right-click for settings", 0.8, 0.8, 0.8)
-    GameTooltip:AddLine("Alt+drag to move", 0.6, 0.6, 0.6)
-    GameTooltip:Show()
-end)
-
-minimapButton:SetScript("OnLeave", function(self)
-    GameTooltip:Hide()
-end)
 
 -- Auto-open GUI when bank opens
 local eventFrame = CreateFrame("Frame")
 eventFrame:RegisterEvent("BANKFRAME_OPENED")
 eventFrame:SetScript("OnEvent", function(self, event)
     if event == "BANKFRAME_OPENED" then
-        if RPReagentAgentTrackerDB and RPReagentAgentTrackerDB.autoOpen and RPReagentAgentGUI then
-            RPReagentAgentGUI:Show()
+        if RPReagentAgentTrackerDB and RPReagentAgentTrackerDB.autoOpen then
+            NotifyView("Show")
         end
     end
 end)
@@ -466,14 +386,14 @@ function RPReagentAgent:ScanRecipes()
         print("|cFFFF0000RPReagentAgent:|r Please open your profession window first!")
         return false
     end
-    
+
     -- Get current profession name
     local professionInfo = C_TradeSkillUI.GetBaseProfessionInfo()
     local professionName = "Unknown"
     if professionInfo and professionInfo.professionName then
         professionName = professionInfo.professionName
     end
-    
+
     local recipes = {}
     local recipeIDs = C_TradeSkillUI.GetAllRecipeIDs()
 
@@ -486,19 +406,19 @@ function RPReagentAgent:ScanRecipes()
         local recipeInfo = C_TradeSkillUI.GetRecipeInfo(recipeID)
         if recipeInfo and recipeInfo.name then
             local shouldSkip = false
-            
+
             -- Skip "Recraft Equipment" and other non-craftable recipes
             if recipeInfo.name == "Recraft Equipment" then
                 shouldSkip = true
             end
-            
+
             -- Skip recipes from "Appendix" category
             if not shouldSkip and recipeInfo.categoryID then
                 local categoryData = C_TradeSkillUI.GetCategoryInfo(recipeInfo.categoryID)
                 if categoryData and categoryData.name and categoryData.name:lower():find("appendix") then
                     shouldSkip = true
                 end
-                
+
                 -- Also check parent category
                 if not shouldSkip and categoryData and categoryData.parentCategoryID then
                     local parentData = C_TradeSkillUI.GetCategoryInfo(categoryData.parentCategoryID)
@@ -507,25 +427,25 @@ function RPReagentAgent:ScanRecipes()
                     end
                 end
             end
-            
+
             if not shouldSkip then
                 local schematic = C_TradeSkillUI.GetRecipeSchematic(recipeID, false)
             local reagents = {}
-            
+
             if schematic and schematic.reagentSlotSchematics then
                 local addedReagents = {}  -- Track added reagents to avoid duplicates
-                
+
                 for _, reagentSlot in ipairs(schematic.reagentSlotSchematics) do
                     -- Only include required reagents (dataSlotType 0 or 1), skip optional finishing reagents
                     local isRequired = reagentSlot.required or (reagentSlot.dataSlotType and reagentSlot.dataSlotType <= 1)
-                    
+
                     if isRequired and reagentSlot.reagents and #reagentSlot.reagents > 0 then
                         -- Use the first reagent in the slot (they're alternatives)
                         local reagent = reagentSlot.reagents[1]
                         if reagent.itemID and not addedReagents[reagent.itemID] then
                             -- Fetch item name from server
                             local itemName = C_Item.GetItemInfo(reagent.itemID)
-                            
+
                             table.insert(reagents, {
                                 itemID = reagent.itemID,
                                 name = itemName,  -- Cache the name
@@ -536,7 +456,7 @@ function RPReagentAgent:ScanRecipes()
                     end
                 end
             end
-            
+
             -- Determine recipe expansion from category hierarchy
             local recipeExpansion = "Classic"
             if recipeInfo.categoryID then
@@ -584,46 +504,46 @@ function RPReagentAgent:ScanRecipes()
                     end
                 end
             end
-            
+
             -- Extract source information for unlearned recipes
             local sourceInfo = nil
             if not recipeInfo.learned then
                 local sourceText = nil
-                
+
                 -- Try C_TradeSkillUI.GetRecipeSourceText if available
                 if C_TradeSkillUI.GetRecipeSourceText then
                     sourceText = C_TradeSkillUI.GetRecipeSourceText(recipeID)
                 end
-                
+
                 -- If that didn't work, try recipeInfo.sourceText
                 if not sourceText and recipeInfo.sourceText then
                     sourceText = recipeInfo.sourceText
                 end
-                
+
                 if sourceText and sourceText ~= "" then
                     sourceInfo = {
                         sourceText = sourceText
                     }
                 end
             end
-            
+
             -- Check if recipe output is collectible
             local isCollected = false
             local isCollectible = false
             if schematic and schematic.outputItemID then
                 local itemID = schematic.outputItemID
-                
+
                 -- Cache item info to ensure it's loaded
                 C_Item.RequestLoadItemDataByID(itemID)
-                
+
                 -- Check if item is in a collection (pets, mounts, toys, transmog, housing decor, etc.)
-                
+
                 -- Check for toys
                 if C_ToyBox and C_ToyBox.GetToyInfo(itemID) then
                     isCollectible = true
                     isCollected = PlayerHasToy(itemID)
                 end
-                
+
                 -- Check for mounts
                 if not isCollectible and C_MountJournal and C_MountJournal.GetMountFromItem then
                     local mountID = C_MountJournal.GetMountFromItem(itemID)
@@ -633,7 +553,7 @@ function RPReagentAgent:ScanRecipes()
                         isCollected = isCollectedMount or false
                     end
                 end
-                
+
                 -- Check for battle pets
                 if not isCollectible and C_PetJournal and C_PetJournal.GetPetInfoByItemID then
                     local _, _, isCollectedPet = C_PetJournal.GetPetInfoByItemID(itemID)
@@ -642,7 +562,7 @@ function RPReagentAgent:ScanRecipes()
                         isCollected = isCollectedPet
                     end
                 end
-                
+
                 -- Check for transmog
                 if not isCollectible and C_TransmogCollection then
                     -- Try to get item appearance ID directly
@@ -666,11 +586,11 @@ function RPReagentAgent:ScanRecipes()
                         end
                     end
                 end
-                
+
                 -- Check for housing decor (new in TWW)
                 if not isCollectible then
                     local itemName, _, itemRarity, _, _, itemType, itemSubType, _, _, _, _, itemClassID, itemSubClassID = C_Item.GetItemInfo(itemID)
-                    
+
                     -- Housing decor items have Type: "Housing" and SubType: "Decor" (ClassID: 20)
                     if itemType == "Housing" and itemSubType == "Decor" then
                         isCollectible = true
@@ -703,10 +623,10 @@ function RPReagentAgent:ScanRecipes()
             end  -- Close if not shouldSkip
         end  -- Close if recipeInfo and recipeInfo.name
     end
-    
+
     -- Cache the recipes in memory and SavedVariables by profession
     self.RecipeCache[professionName] = recipes
-    
+
     -- Save to account-wide database per character
     local characterName = UnitName("player") .. "-" .. GetRealmName()
     if not RPReagentAgentTrackerDB then RPReagentAgentTrackerDB = {} end
@@ -715,17 +635,15 @@ function RPReagentAgent:ScanRecipes()
         RPReagentAgentTrackerDB.characterRecipes[characterName] = {}
     end
     RPReagentAgentTrackerDB.characterRecipes[characterName][professionName] = recipes
-    
+
     -- Also save to per-character database for backwards compatibility
     if not RPReagentAgentDB then RPReagentAgentDB = {} end
     if not RPReagentAgentDB.cachedRecipes then RPReagentAgentDB.cachedRecipes = {} end
     RPReagentAgentDB.cachedRecipes[professionName] = recipes
-    
+
     -- Update GUI
-    if RPReagentAgentGUI and RPReagentAgentGUI.PopulateRecipeList then
-        RPReagentAgentGUI.PopulateRecipeList(recipes, professionName)
-    end
-    
+    NotifyView("PopulateRecipeList", recipes, professionName)
+
     print("|cFF00FF00RPReagentAgent:|r Scanned " .. #recipes .. " " .. professionName .. " recipes!")
     return true, professionName
 end
@@ -735,7 +653,7 @@ function RPReagentAgent:LoadCachedRecipes()
     if RPReagentAgentDB and RPReagentAgentDB.cachedRecipes then
         local hasRecipes = false
         local totalRecipes = 0
-        
+
         -- Check if it's the new format (table of professions) or old format (array)
         if type(RPReagentAgentDB.cachedRecipes) == "table" then
             -- Check if it's profession-based (has string keys) or old array format
@@ -756,22 +674,18 @@ function RPReagentAgent:LoadCachedRecipes()
                 totalRecipes = #RPReagentAgentDB.cachedRecipes
             end
         end
-        
+
         if hasRecipes then
             -- Update GUI with first available profession
-            if RPReagentAgentGUI and RPReagentAgentGUI.LoadAllProfessions then
-                RPReagentAgentGUI.LoadAllProfessions(self.RecipeCache)
-            end
-            
+            NotifyView("LoadAllProfessions", self.RecipeCache)
+
             print("|cFF00FF00RPReagentAgent:|r Loaded " .. totalRecipes .. " cached recipes!")
             return true
         end
     end
-    
+
     -- No cached recipes, show instructional message
-    if RPReagentAgentGUI and RPReagentAgentGUI.PopulateRecipeList then
-        RPReagentAgentGUI.PopulateRecipeList(nil)
-    end
+    NotifyView("PopulateRecipeList", nil)
     return false
 end
 
@@ -836,19 +750,8 @@ professionFrame:SetScript("OnEvent", function(self, event, ...)
 
         -- Update GUI if the addon is open
         if updated then
-            if RPReagentAgentGUI and RPReagentAgentGUI.PopulateRecipeList then
-                local mainFrame = _G["RPReagentAgentMainFrame"]
-                if mainFrame and mainFrame:IsShown() then
-                    -- Trigger a recipe list refresh if viewing current character
-                    if RPReagentAgentGUI.selectedToon == currentToon or not RPReagentAgentGUI.selectedToon then
-                        local currentProfession = RPReagentAgentGUI.currentProfession
-                        if currentProfession and RPReagentAgentTrackerDB.characterRecipes[currentToon] and
-                           RPReagentAgentTrackerDB.characterRecipes[currentToon][currentProfession] then
-                            RPReagentAgentGUI.PopulateRecipeList(RPReagentAgentTrackerDB.characterRecipes[currentToon][currentProfession], currentProfession)
-                        end
-                    end
-                end
-            end
+            local controller = RPReagentAgent.Controller
+            if controller then controller.RefreshLearnedRecipe(currentToon) end
             print("|cFF00FF00RPReagentAgent:|r Successfully marked " .. recipeName .. " (" .. recipeID .. ") as Learned!")
         else
             print("|cFFFF0000RPReagentAgent:|r Recipe ID " .. recipeID .. " was learned, but hasn't been cached yet. Open your profession window to scan.")
@@ -861,11 +764,11 @@ end)
 function RPReagentAgent:ScanCharacterReagents(silent)
     if not RPReagentAgentTrackerDB then RPReagentAgentTrackerDB = {} end
     if not RPReagentAgentTrackerDB.characterReagents then RPReagentAgentTrackerDB.characterReagents = {} end
-    
+
     local playerName = UnitName("player")
     local realmName = GetRealmName()
     local characterKey = playerName .. "-" .. realmName
-    
+
     -- Initialize character data
     RPReagentAgentTrackerDB.characterReagents[characterKey] = {
         lastScan = time(),
@@ -879,7 +782,7 @@ function RPReagentAgent:ScanCharacterReagents(silent)
     local reagentBankData = {}
     local bankData = {}
     local warbankData = {}
-    
+
     -- Scan player bags (0-4)
     for bag = 0, 4 do
         local numSlots = C_Container.GetContainerNumSlots(bag)
@@ -889,7 +792,7 @@ function RPReagentAgent:ScanCharacterReagents(silent)
                 if itemID and IsReagent(itemID) then
                     local itemInfo = C_Container.GetContainerItemInfo(bag, slot)
                     local stackCount = itemInfo and itemInfo.stackCount or 1
-                    
+
                     if not bagsData[itemID] then
                         bagsData[itemID] = 0
                     end
@@ -898,7 +801,7 @@ function RPReagentAgent:ScanCharacterReagents(silent)
             end
         end
     end
-    
+
     -- Scan reagent bag (5)
     local reagentBagNumSlots = C_Container.GetContainerNumSlots(5)
     if reagentBagNumSlots and reagentBagNumSlots > 0 then
@@ -907,7 +810,7 @@ function RPReagentAgent:ScanCharacterReagents(silent)
             if itemID and IsReagent(itemID) then
                 local itemInfo = C_Container.GetContainerItemInfo(5, slot)
                 local stackCount = itemInfo and itemInfo.stackCount or 1
-                
+
                 if not reagentBankData[itemID] then
                     reagentBankData[itemID] = 0
                 end
@@ -915,7 +818,7 @@ function RPReagentAgent:ScanCharacterReagents(silent)
             end
         end
     end
-    
+
     -- Scan bank (6-11) if open
     if self:IsBankOpen() then
         for bag = 6, 11 do
@@ -964,7 +867,7 @@ function RPReagentAgent:ScanCharacterReagents(silent)
     RPReagentAgentTrackerDB.characterReagents[characterKey].reagentBank = reagentBankData
     RPReagentAgentTrackerDB.characterReagents[characterKey].bank = bankData
     RPReagentAgentTrackerDB.characterReagents[characterKey].warbank = warbankData
-    
+
     local totalBags = 0
     local totalRPReagentAgent = 0
     local totalBank = 0
@@ -992,7 +895,7 @@ function RPReagentAgent:CheckCraftingReagents(recipes)
         print("|cFFFF0000RPReagentAgent:|r Invalid recipe data!")
         return
     end
-    
+
     -- Calculate total reagents needed across all recipes
     local reagentsNeeded = {}
     for _, recipe in ipairs(recipes) do
@@ -1005,10 +908,10 @@ function RPReagentAgent:CheckCraftingReagents(recipes)
             end
         end
     end
-    
+
     -- Count reagents in player's inventory (bags + reagent bank + bank)
     local reagentsOwned = {}
-    
+
     -- Scan bags (0-4)
     for bag = 0, 4 do
         local numSlots = C_Container.GetContainerNumSlots(bag)
@@ -1023,7 +926,7 @@ function RPReagentAgent:CheckCraftingReagents(recipes)
             end
         end
     end
-    
+
     -- Scan reagent bank (5)
     local reagentBagNumSlots = C_Container.GetContainerNumSlots(5)
     if reagentBagNumSlots and reagentBagNumSlots > 0 then
@@ -1036,7 +939,7 @@ function RPReagentAgent:CheckCraftingReagents(recipes)
             end
         end
     end
-    
+
     -- Scan bank (6-11) - use cached data if bank not open
     if self:IsBankOpen() then
         -- Bank is open, scan directly
@@ -1080,7 +983,7 @@ function RPReagentAgent:CheckCraftingReagents(recipes)
             end
         end
     end
-    
+
     -- Calculate missing reagents
     local missingReagents = {}
     local hasMissing = false
@@ -1092,14 +995,14 @@ function RPReagentAgent:CheckCraftingReagents(recipes)
             hasMissing = true
         end
     end
-    
+
     -- Display results
     print("|cFF00D4FFRPReagentAgent:|r Checking reagents for " .. #recipes .. " recipe(s)")
     for _, recipe in ipairs(recipes) do
         local quantity = recipe.quantity or 1
         print("  - " .. quantity .. "x " .. recipe.name)
     end
-    
+
     if hasMissing then
         print("|cFFFFAA00Missing reagents:|r")
         for itemID, missing in pairs(missingReagents) do
@@ -1136,9 +1039,7 @@ SlashCmdList["RPREAGENTAGENT"] = function(msg)
         RPReagentAgent:SetTransferInterval(arg1)
     elseif cmd == "check" then
         -- Trigger the reagent check from the GUI
-        if RPReagentAgentGUI and RPReagentAgentGUI.TriggerReagentCheck then
-            RPReagentAgentGUI.TriggerReagentCheck()
-        else
+        if not NotifyView("TriggerReagentCheck") then
             print("|cFFFF0000RPReagentAgent:|r GUI not loaded. Please open the addon first.")
         end
     elseif cmd == "selected" then
@@ -1157,16 +1058,12 @@ SlashCmdList["RPREAGENTAGENT"] = function(msg)
             RPReagentAgentDB.selectedRecipes = {}
             print("|cFF00FF00Cleared all saved selected recipes|r")
             -- Refresh UI checkboxes
-            if RPReagentAgentGUI and RPReagentAgentGUI.RefreshCheckboxStates then
-                RPReagentAgentGUI.RefreshCheckboxStates()
-            end
+            NotifyView("RefreshCheckboxStates")
         end
     elseif cmd == "" or cmd == "help" then
         if cmd == "" then
             -- No command provided, toggle the addon window
-            if RPReagentAgentGUI and RPReagentAgentGUI.Toggle then
-                RPReagentAgentGUI.Toggle()
-            end
+            NotifyView("Toggle")
         else
             print("|cFF00FF00RPReagentAgent Commands:|r")
             print("  /rpreagentagent check - Check reagents for selected recipes")
@@ -1180,32 +1077,6 @@ SlashCmdList["RPREAGENTAGENT"] = function(msg)
         print("|cFFFF0000RPReagentAgent:|r Unknown command. Use /rpreagentagent help")
     end
 end
-
--- Initialize scale and minimap button position after addon loads
-local initFrame = CreateFrame("Frame")
-initFrame:RegisterEvent("ADDON_LOADED")
-initFrame:SetScript("OnEvent", function(self, event, addonName)
-    if addonName == "RPReagentAgent" then
-        if RPReagentAgentGUI and RPReagentAgentGUI.InitializeScale then
-            RPReagentAgentGUI.InitializeScale()
-        end
-
-        -- Initialize minimap button position (account-wide)
-        if not RPReagentAgentTrackerDB then RPReagentAgentTrackerDB = {} end
-        if not RPReagentAgentTrackerDB.minimapButton then
-            -- Default position on outside edge (angle calculation: top-left area)
-            local angle = math.rad(225) -- 225 degrees = top-left
-            local radius = 100 -- Outside the minimap edge
-            RPReagentAgentTrackerDB.minimapButton = { x = math.cos(angle) * radius, y = math.sin(angle) * radius }
-        end
-
-        -- Restore minimap button position from SavedVariables
-        minimapButton:ClearAllPoints()
-        minimapButton:SetPoint("CENTER", Minimap, "CENTER", RPReagentAgentTrackerDB.minimapButton.x, RPReagentAgentTrackerDB.minimapButton.y)
-
-        self:UnregisterEvent("ADDON_LOADED")
-    end
-end)
 
 print("|cFF00FF00RPReagentAgent|r loaded! Type /rpa to open the manager.")
 

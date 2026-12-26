@@ -20,12 +20,11 @@ Open with `/rpa` or `/rpreagentagent`. Click Deposit Reagents or Withdraw Reagen
 
 Enable the commit-count version hook once per clone: `git config --local core.hooksPath .githooks`. See [versioning and releases](docs/releasing.md) for details.
 
-The installable addon source is in `RPReagentAgent/`, including its `media/` directory. From the repository root, run:
+The installable addon source is in `RPReagentAgent/`. Game integration and application actions live in `core/`; presentation, shared widgets and theme tokens are in `ui/`; runtime textures are in `media/`. The application does not depend on WoW frame objects for its domain queries. See [architecture](docs/architecture.md). From the repository root, run:
 
-    luac -p RPReagentAgent/Core.lua
-    luac -p RPReagentAgent/TransferQueue.lua
-    luac -p RPReagentAgent/GUI.lua
+    python -m unittest discover -s tests -p "test_*.py"
     lua tests/transfer_queue_test.lua
+    lua tests/layers_test.lua
 
 The regression suite uses mocked WoW APIs. It checks asynchronous confirmations, pacing, failures and timeouts, cancellation, bank access loss, locks, cursor safety, full destinations, withdrawals and recipe quantities. Live Warband Bank behavior must still be verified in game. The exact Blizzard server limits are not known.
 
