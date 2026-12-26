@@ -1,6 +1,6 @@
-ReagentBankGUI = {}
+RPReagentAgentGUI = {}
 
-local mainFrame = CreateFrame("Frame", "ReagentBankMainFrame", UIParent, "BackdropTemplate")
+local mainFrame = CreateFrame("Frame", "RPReagentAgentMainFrame", UIParent, "BackdropTemplate")
 mainFrame:SetSize(420, 820)
 mainFrame:SetPoint("CENTER")
 mainFrame:SetMovable(true)
@@ -13,7 +13,7 @@ mainFrame:SetFrameLevel(100)
 mainFrame:Hide()
 
 -- Add to ESC key handler
-table.insert(UISpecialFrames, "ReagentBankMainFrame")
+table.insert(UISpecialFrames, "RPReagentAgentMainFrame")
 
 -- Modern dark backdrop
 mainFrame:SetBackdrop({
@@ -29,14 +29,14 @@ mainFrame:SetBackdropBorderColor(0, 0.8, 1, 1)
 
 -- Logo icon
 local logoIcon = mainFrame:CreateTexture(nil, "ARTWORK")
-logoIcon:SetTexture("Interface\\AddOns\\ReagentBankManager\\assets\\RBM_64x64_transparent")
+logoIcon:SetTexture("Interface\\AddOns\\RPReagentAgent\\assets\\RBM_64x64_transparent")
 logoIcon:SetSize(32, 32)
 logoIcon:SetPoint("TOP", mainFrame, "TOP", -110, -12)
 
 -- Title text directly on main frame
 local title = mainFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 title:SetPoint("TOP", mainFrame, "TOP", 10, -19)
-title:SetText("|cFF00D4FFReagentBank|r Manager")
+title:SetText("|cFF00D4FFRP Reagent Agent|r")
 title:SetFont("Fonts\\FRIZQT__.TTF", 18, "OUTLINE")
 
 -- Close button
@@ -124,16 +124,16 @@ local recipeExpansionDropdown  -- Forward declare
 
 -- Load saved expansion from SavedVariables when addon loads
 local function LoadSavedExpansion()
-    if not ReagentBankTrackerDB then ReagentBankTrackerDB = {} end
-    if not ReagentBankTrackerDB.recipeSettings then ReagentBankTrackerDB.recipeSettings = {} end
-    if not ReagentBankTrackerDB.recipeSettings[characterName] then
-        ReagentBankTrackerDB.recipeSettings[characterName] = {}
+    if not RPReagentAgentTrackerDB then RPReagentAgentTrackerDB = {} end
+    if not RPReagentAgentTrackerDB.recipeSettings then RPReagentAgentTrackerDB.recipeSettings = {} end
+    if not RPReagentAgentTrackerDB.recipeSettings[characterName] then
+        RPReagentAgentTrackerDB.recipeSettings[characterName] = {}
     end
-    selectedRecipeExpansion = ReagentBankTrackerDB.recipeSettings[characterName].selectedExpansion or "Classic"
+    selectedRecipeExpansion = RPReagentAgentTrackerDB.recipeSettings[characterName].selectedExpansion or "Classic"
     
     -- Update dropdown text to match loaded expansion
     if recipeExpansionDropdown and recipeExpansionDropdown.selectedText then
-        local displayName = ReagentBank.ExpansionData[selectedRecipeExpansion].name
+        local displayName = RPReagentAgent.ExpansionData[selectedRecipeExpansion].name
         recipeExpansionDropdown.selectedText:SetText(displayName)
     end
     
@@ -146,8 +146,8 @@ local CreateModernDropdown
 -- Function to get all toons with scanned professions
 local function GetAllToonsWithProfessions()
     local toons = {}
-    if ReagentBankTrackerDB and ReagentBankTrackerDB.characterRecipes then
-        for characterName, _ in pairs(ReagentBankTrackerDB.characterRecipes) do
+    if RPReagentAgentTrackerDB and RPReagentAgentTrackerDB.characterRecipes then
+        for characterName, _ in pairs(RPReagentAgentTrackerDB.characterRecipes) do
             table.insert(toons, {text = characterName, value = characterName})
         end
     end
@@ -170,8 +170,8 @@ end
 -- Function to get professions for a specific character
 local function GetProfessionsForToon(characterName)
     local professions = {{text = "Select Profession", value = "Select Profession"}}
-    if ReagentBankTrackerDB and ReagentBankTrackerDB.characterRecipes and ReagentBankTrackerDB.characterRecipes[characterName] then
-        for profName, _ in pairs(ReagentBankTrackerDB.characterRecipes[characterName]) do
+    if RPReagentAgentTrackerDB and RPReagentAgentTrackerDB.characterRecipes and RPReagentAgentTrackerDB.characterRecipes[characterName] then
+        for profName, _ in pairs(RPReagentAgentTrackerDB.characterRecipes[characterName]) do
             table.insert(professions, {text = profName, value = profName})
         end
     end
@@ -215,9 +215,9 @@ recipesTab = CreateTab(mainFrame, "Recipes", 1, function()
     -- Recreate toon dropdown with latest character list
     local currentToon = UnitName("player") .. "-" .. GetRealmName()
     local toonsList = GetAllToonsWithProfessions()
-    ReagentBankGUI.toonDropdown = CreateModernDropdown(toonDropdownContainer, "Select a Toon:", toonsList, currentToon, function(value)
+    RPReagentAgentGUI.toonDropdown = CreateModernDropdown(toonDropdownContainer, "Select a Toon:", toonsList, currentToon, function(value)
         selectedToon = value
-        ReagentBankGUI.selectedToon = value  -- Update global reference
+        RPReagentAgentGUI.selectedToon = value  -- Update global reference
 
         -- Update profession dropdown with selected toon's professions
         local professions = GetProfessionsForToon(value)
@@ -230,16 +230,16 @@ recipesTab = CreateTab(mainFrame, "Recipes", 1, function()
             end
             
             -- Clear recipe list
-            ReagentBankGUI.PopulateRecipeList(nil)
+            RPReagentAgentGUI.PopulateRecipeList(nil)
         else
-            print("|cFFFFFF00ReagentBank:|r " .. value .. " has no scanned professions.")
+            print("|cFFFFFF00RPReagentAgent:|r " .. value .. " has no scanned professions.")
             if professionRecipesDropdown and professionRecipesDropdown.selectedText then
                 professionRecipesDropdown.selectedText:SetText("Select Profession")
             end
-            ReagentBankGUI.PopulateRecipeList(nil)
+            RPReagentAgentGUI.PopulateRecipeList(nil)
         end
     end)
-    ReagentBankGUI.toonDropdown:SetPoint("TOP", toonDropdownContainer, "TOP", 0, -10)
+    RPReagentAgentGUI.toonDropdown:SetPoint("TOP", toonDropdownContainer, "TOP", 0, -10)
 end)
 
 trackerTab = CreateTab(mainFrame, "Tracker", 2, function()
@@ -460,17 +460,17 @@ expansionCheckboxContainer:SetSize(320, 150)
 expansionCheckboxContainer:SetPoint("TOP", filtersContainer, "TOP", 0, -35)
 
 -- Load saved selected expansions
-if not ReagentBankDB then ReagentBankDB = {} end
-if not ReagentBankDB.selectedExpansions then
-    ReagentBankDB.selectedExpansions = {}
+if not RPReagentAgentDB then RPReagentAgentDB = {} end
+if not RPReagentAgentDB.selectedExpansions then
+    RPReagentAgentDB.selectedExpansions = {}
 end
-local selectedExpansions = ReagentBankDB.selectedExpansions
+local selectedExpansions = RPReagentAgentDB.selectedExpansions
 
 -- Create expansion checkboxes
 local expansionCheckboxes = {}
 local expansionList = {}
 for _, exp in ipairs({"Classic", "TBC", "WotLK", "Cataclysm", "MoP", "WoD", "Legion", "BfA", "Shadowlands", "Dragonflight", "TWW", "Midnight"}) do
-    table.insert(expansionList, {key = exp, name = ReagentBank.ExpansionData[exp].name})
+    table.insert(expansionList, {key = exp, name = RPReagentAgent.ExpansionData[exp].name})
 end
 
 local row = 0
@@ -488,7 +488,7 @@ for i, exp in ipairs(expansionList) do
     
     checkbox:SetScript("OnClick", function(self)
         selectedExpansions[self.expKey] = self:GetChecked() or nil
-        ReagentBankDB.selectedExpansions = selectedExpansions
+        RPReagentAgentDB.selectedExpansions = selectedExpansions
     end)
     
     local label = expansionCheckboxContainer:CreateFontString(nil, "OVERLAY", "GameFontNormal")
@@ -514,7 +514,7 @@ expSelectAllButton:SetScript("OnClick", function()
         checkbox:SetChecked(true)
         selectedExpansions[checkbox.expKey] = true
     end
-    ReagentBankDB.selectedExpansions = selectedExpansions
+    RPReagentAgentDB.selectedExpansions = selectedExpansions
 end)
 
 local expDeselectAllButton = CreateModernButton(filtersContainer, "Deselect All", {r=0.8, g=0.2, b=0.2})
@@ -522,7 +522,7 @@ expDeselectAllButton:SetSize(90, 22)
 expDeselectAllButton:SetPoint("LEFT", expSelectAllButton, "RIGHT", 5, 0)
 expDeselectAllButton:SetScript("OnClick", function()
     selectedExpansions = {}
-    ReagentBankDB.selectedExpansions = selectedExpansions
+    RPReagentAgentDB.selectedExpansions = selectedExpansions
     for _, checkbox in ipairs(expansionCheckboxes) do
         checkbox:SetChecked(false)
     end
@@ -539,15 +539,15 @@ excludeCheckboxContainer:SetSize(320, 120)
 excludeCheckboxContainer:SetPoint("TOP", expansionCheckboxContainer, "BOTTOM", 0, -35)
 
 -- Load saved excluded professions
-if not ReagentBankDB then ReagentBankDB = {} end
-if ReagentBankDB.excludedProfessions then
-    excludedProfessions = ReagentBankDB.excludedProfessions
+if not RPReagentAgentDB then RPReagentAgentDB = {} end
+if RPReagentAgentDB.excludedProfessions then
+    excludedProfessions = RPReagentAgentDB.excludedProfessions
 end
 
 -- Create checkboxes for each trade goods category
 local excludeCheckboxes = {}
 local professionList = {}
-for key, data in pairs(ReagentBank.TradeGoodsData) do
+for key, data in pairs(RPReagentAgent.TradeGoodsData) do
     if key ~= "All" then
         table.insert(professionList, {key = key, name = data.name})
     end
@@ -569,7 +569,7 @@ for i, prof in ipairs(professionList) do
     
     checkbox:SetScript("OnClick", function(self)
         excludedProfessions[self.profKey] = self:GetChecked() or nil
-        ReagentBankDB.excludedProfessions = excludedProfessions
+        RPReagentAgentDB.excludedProfessions = excludedProfessions
     end)
     
     local label = excludeCheckboxContainer:CreateFontString(nil, "OVERLAY", "GameFontNormal")
@@ -596,7 +596,7 @@ selectAllButton:SetScript("OnClick", function()
         checkbox:SetChecked(true)
         excludedProfessions[checkbox.profKey] = true
     end
-    ReagentBankDB.excludedProfessions = excludedProfessions
+    RPReagentAgentDB.excludedProfessions = excludedProfessions
 end)
 
 local deselectAllButton = CreateModernButton(filtersContainer, "Deselect All", {r=0.8, g=0.2, b=0.2})
@@ -604,7 +604,7 @@ deselectAllButton:SetSize(90, 22)
 deselectAllButton:SetPoint("LEFT", selectAllButton, "RIGHT", 5, 0)
 deselectAllButton:SetScript("OnClick", function()
     excludedProfessions = {}
-    ReagentBankDB.excludedProfessions = excludedProfessions
+    RPReagentAgentDB.excludedProfessions = excludedProfessions
     -- Update all checkboxes
     for _, checkbox in ipairs(excludeCheckboxes) do
         checkbox:SetChecked(false)
@@ -629,10 +629,10 @@ local professionOptions = {
     {text = "Fishing", value = "Fishing"}
 }
 
-local selectedProfession = ReagentBankDB.selectedProfession or "All"
+local selectedProfession = RPReagentAgentDB.selectedProfession or "All"
 local professionDropdown = CreateModernDropdown(filtersContainer, "Profession:", professionOptions, selectedProfession, function(value)
     selectedProfession = value
-    ReagentBankDB.selectedProfession = value
+    RPReagentAgentDB.selectedProfession = value
 end)
 professionDropdown:SetPoint("TOP", excludeCheckboxContainer, "BOTTOM", 0, -35)
 
@@ -643,7 +643,7 @@ local bankTypeOptions = {
 
 local bankTypeDropdown = CreateModernDropdown(filtersContainer, "Bank Type:", bankTypeOptions, "Bank", function(value)
     selectedBankType = value
-    ReagentBankDB.selectedBankType = value
+    RPReagentAgentDB.selectedBankType = value
 end)
 bankTypeDropdown:SetPoint("TOP", professionDropdown, "BOTTOM", 0, -10)
 
@@ -658,20 +658,20 @@ autoOpenLabel:SetText("Auto-open with Bank")
 autoOpenLabel:SetFont("Fonts\\FRIZQT__.TTF", 11)
 
 autoOpenCheckbox:SetScript("OnClick", function(self)
-    if not ReagentBankTrackerDB then ReagentBankTrackerDB = {} end
-    ReagentBankTrackerDB.autoOpen = self:GetChecked()
+    if not RPReagentAgentTrackerDB then RPReagentAgentTrackerDB = {} end
+    RPReagentAgentTrackerDB.autoOpen = self:GetChecked()
 end)
 
 -- Load saved checkbox state and cached recipes after addon loads
 local loadFrame = CreateFrame("Frame")
 loadFrame:RegisterEvent("ADDON_LOADED")
 loadFrame:SetScript("OnEvent", function(self, event, addonName)
-    if addonName == "ReagentBankManager" then
-        autoOpenCheckbox:SetChecked(ReagentBankTrackerDB and ReagentBankTrackerDB.autoOpen or false)
+    if addonName == "RPReagentAgent" then
+        autoOpenCheckbox:SetChecked(RPReagentAgentTrackerDB and RPReagentAgentTrackerDB.autoOpen or false)
         
         -- Load cached recipes (will show message if none cached)
-        if ReagentBank and ReagentBank.LoadCachedRecipes then
-            ReagentBank:LoadCachedRecipes()
+        if RPReagentAgent and RPReagentAgent.LoadCachedRecipes then
+            RPReagentAgent:LoadCachedRecipes()
         end
         
         self:UnregisterEvent("ADDON_LOADED")
@@ -681,13 +681,13 @@ end)
 local depositButton = CreateModernButton(filtersContainer, "Deposit Reagents", {r=0.2, g=0.6, b=0.2})
 depositButton:SetPoint("TOP", autoOpenCheckbox, "BOTTOM", 80, -27)
 depositButton:SetScript("OnClick", function()
-    ReagentBank:DepositReagents(selectedExpansions, selectedProfession, excludedProfessions, selectedBankType)
+    RPReagentAgent:DepositReagents(selectedExpansions, selectedProfession, excludedProfessions, selectedBankType)
 end)
 
 local withdrawButton = CreateModernButton(filtersContainer, "Withdraw Reagents", {r=0.2, g=0.5, b=0.8})
 withdrawButton:SetPoint("TOP", depositButton, "BOTTOM", 0, -15)
 withdrawButton:SetScript("OnClick", function()
-    ReagentBank:WithdrawReagents(selectedExpansions, selectedProfession, excludedProfessions, selectedBankType)
+    RPReagentAgent:WithdrawReagents(selectedExpansions, selectedProfession, excludedProfessions, selectedBankType)
 end)
 
 local infoText = filtersContainer:CreateFontString(nil, "OVERLAY", "GameFontNormal")
@@ -696,6 +696,26 @@ infoText:SetWidth(340)
 infoText:SetJustifyH("CENTER")
 infoText:SetText("|cFF888888Bank or Warbank must be open to use this addon|r")
 infoText:SetFont("Fonts\\FRIZQT__.TTF", 11)
+
+local cancelTransferButton = CreateFrame("Button", nil, mainFrame, "UIPanelButtonTemplate")
+cancelTransferButton:SetSize(62, 24)
+cancelTransferButton:SetPoint("TOPLEFT", mainFrame, "TOPLEFT", 9, -12)
+cancelTransferButton:SetText("Cancel")
+cancelTransferButton:SetScript("OnClick", function() RPReagentAgent:CancelTransfer() end)
+cancelTransferButton:Hide()
+
+function RPReagentAgent.OnTransferProgress(active, message)
+    if active then
+        cancelTransferButton:Show()
+        title:SetText("|cFF00D4FFTransfer|r " .. (message:match("%d+/%d+") or ""))
+        infoText:SetText(message)
+    else
+        cancelTransferButton:Hide()
+        title:SetText("|cFF00D4FFRP Reagent Agent|r")
+        infoText:SetText(message)
+    end
+end
+
 
 -- ========== RECIPES TAB ==========
 
@@ -723,16 +743,16 @@ local cachedProfessions = {}
 local currentProfession = nil
 local selectedToon = UnitName("player") .. "-" .. GetRealmName()
 
--- Expose to global ReagentBankGUI for event handlers
-ReagentBankGUI.currentProfession = currentProfession
-ReagentBankGUI.selectedToon = selectedToon
+-- Expose to global RPReagentAgentGUI for event handlers
+RPReagentAgentGUI.currentProfession = currentProfession
+RPReagentAgentGUI.selectedToon = selectedToon
 
 -- Toon selector dropdown
 local currentToon = UnitName("player") .. "-" .. GetRealmName()
 local toonsList = GetAllToonsWithProfessions()
-ReagentBankGUI.toonDropdown = CreateModernDropdown(toonDropdownContainer, "Select a Toon:", toonsList, currentToon, function(value)
+RPReagentAgentGUI.toonDropdown = CreateModernDropdown(toonDropdownContainer, "Select a Toon:", toonsList, currentToon, function(value)
     selectedToon = value
-    ReagentBankGUI.selectedToon = value  -- Update global reference
+    RPReagentAgentGUI.selectedToon = value  -- Update global reference
     
     -- Update profession dropdown with selected toon's professions
     local professions = GetProfessionsForToon(value)
@@ -747,50 +767,50 @@ ReagentBankGUI.toonDropdown = CreateModernDropdown(toonDropdownContainer, "Selec
         end
         
         -- Load recipes for this toon and profession
-        if ReagentBankTrackerDB and ReagentBankTrackerDB.characterRecipes and 
-           ReagentBankTrackerDB.characterRecipes[value] and 
-           ReagentBankTrackerDB.characterRecipes[value][firstProf] then
-            ReagentBankGUI.PopulateRecipeList(ReagentBankTrackerDB.characterRecipes[value][firstProf], firstProf)
+        if RPReagentAgentTrackerDB and RPReagentAgentTrackerDB.characterRecipes and
+           RPReagentAgentTrackerDB.characterRecipes[value] and
+           RPReagentAgentTrackerDB.characterRecipes[value][firstProf] then
+            RPReagentAgentGUI.PopulateRecipeList(RPReagentAgentTrackerDB.characterRecipes[value][firstProf], firstProf)
         end
     else
-        print("|cFFFFFF00ReagentBank:|r " .. value .. " has no scanned professions.")
-        ReagentBankGUI.PopulateRecipeList(nil)
+        print("|cFFFFFF00RPReagentAgent:|r " .. value .. " has no scanned professions.")
+        RPReagentAgentGUI.PopulateRecipeList(nil)
     end
 end)
-ReagentBankGUI.toonDropdown:SetPoint("TOP", toonDropdownContainer, "TOP", 0, -10)
+RPReagentAgentGUI.toonDropdown:SetPoint("TOP", toonDropdownContainer, "TOP", 0, -10)
 
 local professionRecipesDropdown = CreateModernDropdown(recipesContainer, "Profession:", professionRecipesOptions, "Select Profession", function(value)
     selectedProfessionRecipes = value
     currentProfession = value
-    ReagentBankGUI.currentProfession = value  -- Update global reference
+    RPReagentAgentGUI.currentProfession = value  -- Update global reference
     
     -- If "Select Profession" is chosen, clear the recipe list
     if value == "Select Profession" then
-        ReagentBankGUI.PopulateRecipeList(nil)
+        RPReagentAgentGUI.PopulateRecipeList(nil)
         return
     end
     
     -- Save selected profession to persist between sessions
-    if not ReagentBankDB then ReagentBankDB = {} end
-    ReagentBankDB.lastViewedProfession = value
+    if not RPReagentAgentDB then RPReagentAgentDB = {} end
+    RPReagentAgentDB.lastViewedProfession = value
     
     -- Load recipes for selected toon and profession
-    if ReagentBankTrackerDB and ReagentBankTrackerDB.characterRecipes and
-       ReagentBankTrackerDB.characterRecipes[ReagentBankGUI.selectedToon] and
-       ReagentBankTrackerDB.characterRecipes[ReagentBankGUI.selectedToon][value] then
-        ReagentBankGUI.PopulateRecipeList(ReagentBankTrackerDB.characterRecipes[ReagentBankGUI.selectedToon][value], value)
+    if RPReagentAgentTrackerDB and RPReagentAgentTrackerDB.characterRecipes and
+       RPReagentAgentTrackerDB.characterRecipes[RPReagentAgentGUI.selectedToon] and
+       RPReagentAgentTrackerDB.characterRecipes[RPReagentAgentGUI.selectedToon][value] then
+        RPReagentAgentGUI.PopulateRecipeList(RPReagentAgentTrackerDB.characterRecipes[RPReagentAgentGUI.selectedToon][value], value)
     else
-        print("|cFFFFFF00ReagentBank:|r No cached recipes for " .. ReagentBankGUI.selectedToon .. " - " .. value .. ".")
-        ReagentBankGUI.PopulateRecipeList(nil)
+        print("|cFFFFFF00RPReagentAgent:|r No cached recipes for " .. RPReagentAgentGUI.selectedToon .. " - " .. value .. ".")
+        RPReagentAgentGUI.PopulateRecipeList(nil)
     end
 end)
 professionRecipesDropdown:SetPoint("TOP", toonDropdownContainer, "BOTTOM", 0, 0)
 
 -- Temporary stub - will be replaced with full implementation later
-ReagentBankGUI.PopulateRecipeList = function() end
+RPReagentAgentGUI.PopulateRecipeList = function() end
 
 -- Function to load all cached professions
-function ReagentBankGUI.LoadAllProfessions(professionData)
+function RPReagentAgentGUI.LoadAllProfessions(professionData)
     local currentToon = UnitName("player") .. "-" .. GetRealmName()
     
     -- Update toon dropdown with all available toons
@@ -801,9 +821,9 @@ function ReagentBankGUI.LoadAllProfessions(professionData)
     
     -- Load current character's professions from account-wide database
     local characterProfessions = {}
-    if ReagentBankTrackerDB and ReagentBankTrackerDB.characterRecipes and 
-       ReagentBankTrackerDB.characterRecipes[currentToon] then
-        characterProfessions = ReagentBankTrackerDB.characterRecipes[currentToon]
+    if RPReagentAgentTrackerDB and RPReagentAgentTrackerDB.characterRecipes and
+       RPReagentAgentTrackerDB.characterRecipes[currentToon] then
+        characterProfessions = RPReagentAgentTrackerDB.characterRecipes[currentToon]
     end
     
     cachedProfessions = characterProfessions
@@ -868,27 +888,27 @@ local UpdateRecipeList
 
 local recipeExpansionOptions = {}
 for _, exp in ipairs({"Classic", "TBC", "WotLK", "Cataclysm", "MoP", "WoD", "Legion", "BfA", "Shadowlands", "Dragonflight", "TWW", "Midnight"}) do
-    table.insert(recipeExpansionOptions, {text = ReagentBank.ExpansionData[exp].name, value = exp})
+    table.insert(recipeExpansionOptions, {text = RPReagentAgent.ExpansionData[exp].name, value = exp})
 end
 
 -- Get display name for saved expansion
-local savedExpansionName = ReagentBank.ExpansionData[selectedRecipeExpansion].name
+local savedExpansionName = RPReagentAgent.ExpansionData[selectedRecipeExpansion].name
 
 recipeExpansionDropdown = CreateModernDropdown(recipesContainer, "Expansion:", recipeExpansionOptions, savedExpansionName, function(value)
     selectedRecipeExpansion = value
-    if not ReagentBankTrackerDB then ReagentBankTrackerDB = {} end
-    if not ReagentBankTrackerDB.recipeSettings then ReagentBankTrackerDB.recipeSettings = {} end
-    if not ReagentBankTrackerDB.recipeSettings[characterName] then
-        ReagentBankTrackerDB.recipeSettings[characterName] = {}
+    if not RPReagentAgentTrackerDB then RPReagentAgentTrackerDB = {} end
+    if not RPReagentAgentTrackerDB.recipeSettings then RPReagentAgentTrackerDB.recipeSettings = {} end
+    if not RPReagentAgentTrackerDB.recipeSettings[characterName] then
+        RPReagentAgentTrackerDB.recipeSettings[characterName] = {}
     end
-    ReagentBankTrackerDB.recipeSettings[characterName].selectedExpansion = value  -- Save to account-wide SavedVariables per character
+    RPReagentAgentTrackerDB.recipeSettings[characterName].selectedExpansion = value  -- Save to account-wide SavedVariables per character
     UpdateRecipeList()
 end)
 recipeExpansionDropdown:SetPoint("TOPLEFT", showUnlearnedCheckbox, "BOTTOMLEFT", 0, -30)
 
 -- Update dropdown text if expansion was already loaded (e.g., on first show)
 if expansionLoaded and recipeExpansionDropdown.selectedText then
-    local displayName = ReagentBank.ExpansionData[selectedRecipeExpansion].name
+    local displayName = RPReagentAgent.ExpansionData[selectedRecipeExpansion].name
     recipeExpansionDropdown.selectedText:SetText(displayName)
 end
 
@@ -1175,14 +1195,14 @@ local function CreateRecipeCheckbox(index, recipeName, isLearned, expansion, rec
     quantityBox:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
     quantityBox:SetScript("OnTextChanged", function(self)
         -- Save quantity value
-        if not ReagentBankDB.recipeQuantities then
-            ReagentBankDB.recipeQuantities = {}
+        if not RPReagentAgentDB.recipeQuantities then
+            RPReagentAgentDB.recipeQuantities = {}
         end
         local value = self:GetText()
         if value and value ~= "" then
-            ReagentBankDB.recipeQuantities[recipeID] = tonumber(value) or 1
+            RPReagentAgentDB.recipeQuantities[recipeID] = tonumber(value) or 1
         else
-            ReagentBankDB.recipeQuantities[recipeID] = nil
+            RPReagentAgentDB.recipeQuantities[recipeID] = nil
         end
     end)
     
@@ -1222,13 +1242,13 @@ local function CreateRecipeCheckbox(index, recipeName, isLearned, expansion, rec
         if button == "LeftButton" then
             checkbox:SetChecked(not checkbox:GetChecked())
             -- Save selected state
-            if not ReagentBankDB.selectedRecipes then
-                ReagentBankDB.selectedRecipes = {}
+            if not RPReagentAgentDB.selectedRecipes then
+                RPReagentAgentDB.selectedRecipes = {}
             end
             if checkbox:GetChecked() then
-                ReagentBankDB.selectedRecipes[recipeID] = true
+                RPReagentAgentDB.selectedRecipes[recipeID] = true
             else
-                ReagentBankDB.selectedRecipes[recipeID] = nil
+                RPReagentAgentDB.selectedRecipes[recipeID] = nil
             end
         end
     end)
@@ -1279,9 +1299,9 @@ local function CreateRecipeCheckbox(index, recipeName, isLearned, expansion, rec
                 for line in sourceInfo.sourceText:gmatch("[^\n]+") do
                     GameTooltip:AddLine(line, 1, 1, 1)
                 end
-            elseif recipeID and ReagentBank.RecipeSources[recipeID] then
+            elseif recipeID and RPReagentAgent.RecipeSources[recipeID] then
                 -- Fallback to manual database if available
-                local source = ReagentBank.RecipeSources[recipeID]
+                local source = RPReagentAgent.RecipeSources[recipeID]
                 GameTooltip:AddLine(" ")
                 GameTooltip:AddLine("|cFFFFAA00How to Learn:|r", 1, 0.67, 0)
                 
@@ -1368,14 +1388,14 @@ local exactAmountsCheckbox = CreateFrame("CheckButton", nil, recipesContainer, "
 exactAmountsCheckbox:SetSize(24, 24)
 exactAmountsCheckbox:SetPoint("BOTTOMLEFT", scrollFrame, "BOTTOMLEFT", 0, -45)
 -- Load saved state
-if not ReagentBankDB then ReagentBankDB = {} end
-if not ReagentBankDB.recipeSettings then ReagentBankDB.recipeSettings = {} end
-if ReagentBankDB.recipeSettings.exactAmounts then
+if not RPReagentAgentDB then RPReagentAgentDB = {} end
+if not RPReagentAgentDB.recipeSettings then RPReagentAgentDB.recipeSettings = {} end
+if RPReagentAgentDB.recipeSettings.exactAmounts then
     exactAmountsCheckbox:SetChecked(true)
 end
 -- Save state when changed
 exactAmountsCheckbox:SetScript("OnClick", function(self)
-    ReagentBankDB.recipeSettings.exactAmounts = self:GetChecked()
+    RPReagentAgentDB.recipeSettings.exactAmounts = self:GetChecked()
 end)
 
 local exactAmountsLabel = recipesContainer:CreateFontString(nil, "OVERLAY", "GameFontNormal")
@@ -1398,8 +1418,8 @@ checkReagentsButton:SetScript("OnEnter", function(self)
     GameTooltip:AddLine("Check if you have enough reagents to craft selected recipes.", 1, 1, 1, true)
     GameTooltip:AddLine(" ")
     GameTooltip:AddLine("Macro Support:", 0, 1, 0.5)
-    GameTooltip:AddLine("Create a macro with: /reagentbank check", 1, 0.82, 0, true)
-    GameTooltip:AddLine("Or use: /rb check", 1, 0.82, 0, true)
+    GameTooltip:AddLine("Create a macro with: /rpreagentagent check", 1, 0.82, 0, true)
+    GameTooltip:AddLine("Or use: /rpa check", 1, 0.82, 0, true)
     GameTooltip:Show()
 end)
 
@@ -1407,7 +1427,7 @@ checkReagentsButton:SetScript("OnLeave", function(self)
     GameTooltip:Hide()
 end)
 -- Function to trigger reagent check (for button and macro)
-function ReagentBankGUI.TriggerReagentCheck()
+function RPReagentAgentGUI.TriggerReagentCheck()
     -- Get selected recipes
     local selectedRecipes = {}
     
@@ -1426,20 +1446,20 @@ function ReagentBankGUI.TriggerReagentCheck()
     end
     
     if #selectedRecipes == 0 then
-        print("|cFFFF0000ReagentBank:|r Please select at least one recipe!")
+        print("|cFFFF0000RPReagentAgent:|r Please select at least one recipe!")
         return
     end
     
     -- Call the reagent check function
-    if ReagentBank and ReagentBank.CheckCraftingReagents then
-        ReagentBank:CheckCraftingReagents(selectedRecipes)
+    if RPReagentAgent and RPReagentAgent.CheckCraftingReagents then
+        RPReagentAgent:CheckCraftingReagents(selectedRecipes)
     else
-        print("|cFFFF0000ReagentBank:|r Reagent check function not available!")
+        print("|cFFFF0000RPReagentAgent:|r Reagent check function not available!")
     end
 end
 
 checkReagentsButton:SetScript("OnClick", function()
-    ReagentBankGUI.TriggerReagentCheck()
+    RPReagentAgentGUI.TriggerReagentCheck()
 end)
 withdrawRecipeButton:SetScript("OnClick", function()
     -- Collect checked recipes with quantities
@@ -1460,7 +1480,7 @@ withdrawRecipeButton:SetScript("OnClick", function()
     end
     
     if #selectedRecipes == 0 then
-        print("|cFFFF0000ReagentBank:|r No recipes selected!")
+        print("|cFFFF0000RPReagentAgent:|r No recipes selected!")
         return
     end
     
@@ -1469,10 +1489,10 @@ withdrawRecipeButton:SetScript("OnClick", function()
     
     if exactOnly then
         -- Withdraw exact amounts based on quantities
-        ReagentBank:WithdrawExactRecipeAmounts(selectedRecipes)
+        RPReagentAgent:WithdrawExactRecipeAmounts(selectedRecipes)
     else
         -- Withdraw all available reagents for selected recipes
-        ReagentBank:WithdrawAllRecipeReagents(selectedRecipes)
+        RPReagentAgent:WithdrawAllRecipeReagents(selectedRecipes)
     end
     
     -- Clear all quantity textboxes after withdrawal
@@ -1489,10 +1509,10 @@ selectAllLearnedBtn:SetScript("OnClick", function()
         if recipeFrame.isLearned and recipeFrame:IsShown() and recipeFrame.checkbox then
             recipeFrame.checkbox:SetChecked(true)
             -- Save to saved data
-            if not ReagentBankDB.selectedRecipes then
-                ReagentBankDB.selectedRecipes = {}
+            if not RPReagentAgentDB.selectedRecipes then
+                RPReagentAgentDB.selectedRecipes = {}
             end
-            ReagentBankDB.selectedRecipes[recipeFrame.recipeID] = true
+            RPReagentAgentDB.selectedRecipes[recipeFrame.recipeID] = true
         end
     end
 end)
@@ -1502,10 +1522,10 @@ selectAllUnlearnedBtn:SetScript("OnClick", function()
         if not recipeFrame.isLearned and recipeFrame:IsShown() and recipeFrame.checkbox then
             recipeFrame.checkbox:SetChecked(true)
             -- Save to saved data
-            if not ReagentBankDB.selectedRecipes then
-                ReagentBankDB.selectedRecipes = {}
+            if not RPReagentAgentDB.selectedRecipes then
+                RPReagentAgentDB.selectedRecipes = {}
             end
-            ReagentBankDB.selectedRecipes[recipeFrame.recipeID] = true
+            RPReagentAgentDB.selectedRecipes[recipeFrame.recipeID] = true
         end
     end
 end)
@@ -1515,15 +1535,15 @@ deselectAllBtn:SetScript("OnClick", function()
         if recipeFrame.checkbox then
             recipeFrame.checkbox:SetChecked(false)
             -- Clear from saved data
-            if ReagentBankDB.selectedRecipes then
-                ReagentBankDB.selectedRecipes[recipeFrame.recipeID] = nil
+            if RPReagentAgentDB.selectedRecipes then
+                RPReagentAgentDB.selectedRecipes[recipeFrame.recipeID] = nil
             end
         end
         if recipeFrame.quantityBox then
             recipeFrame.quantityBox:SetText("")
             -- Clear quantity from saved data
-            if ReagentBankDB.recipeQuantities then
-                ReagentBankDB.recipeQuantities[recipeFrame.recipeID] = nil
+            if RPReagentAgentDB.recipeQuantities then
+                RPReagentAgentDB.recipeQuantities[recipeFrame.recipeID] = nil
             end
         end
     end
@@ -1613,14 +1633,14 @@ UpdateRecipeList = function()
     scrollChild:SetHeight(scrollHeight)
 
     -- Print recipe count to chat
-    local expansionName = ReagentBank.ExpansionData[selectedRecipeExpansion].name
+    local expansionName = RPReagentAgent.ExpansionData[selectedRecipeExpansion].name
     local displayCount = shownCount
     local professionText = professionName and (professionName .. " ") or ""
     if shownCount > 500 then
         displayCount = 500
-        print("|cFF00D4FFReagentBank:|r Showing first 500 of " .. shownCount .. " " .. professionText .. "recipe(s) for " .. expansionName .. " (too many to display at once)")
+        print("|cFF00D4FFRPReagentAgent:|r Showing first 500 of " .. shownCount .. " " .. professionText .. "recipe(s) for " .. expansionName .. " (too many to display at once)")
     else
-        print("|cFF00D4FFReagentBank:|r Showing " .. shownCount .. " " .. professionText .. "recipe(s) for " .. expansionName)
+        print("|cFF00D4FFRPReagentAgent:|r Showing " .. shownCount .. " " .. professionText .. "recipe(s) for " .. expansionName)
     end
 end
 
@@ -1631,9 +1651,9 @@ showNotCollectedCheckbox:SetScript("OnClick", UpdateRecipeList)
 showSelectedOnlyCheckbox:SetScript("OnClick", UpdateRecipeList)
 
 -- Function to refresh checkbox states from saved data
-function ReagentBankGUI.RefreshCheckboxStates()
+function RPReagentAgentGUI.RefreshCheckboxStates()
     for _, recipeFrame in ipairs(recipeCheckboxes) do
-        if ReagentBankDB.selectedRecipes and ReagentBankDB.selectedRecipes[recipeFrame.recipeID] then
+        if RPReagentAgentDB.selectedRecipes and RPReagentAgentDB.selectedRecipes[recipeFrame.recipeID] then
             recipeFrame.checkbox:SetChecked(true)
         else
             recipeFrame.checkbox:SetChecked(false)
@@ -1642,7 +1662,7 @@ function ReagentBankGUI.RefreshCheckboxStates()
 end
 
 -- Function to populate recipe list (will be called from Core.lua)
-function ReagentBankGUI.PopulateRecipeList(recipes, professionName)
+function RPReagentAgentGUI.PopulateRecipeList(recipes, professionName)
     preserveScrollPosition = false  -- Reset scroll to top when loading new profession
     
     -- Clear existing recipe frames
@@ -1676,15 +1696,15 @@ function ReagentBankGUI.PopulateRecipeList(recipes, professionName)
         local recipeFrame = CreateRecipeCheckbox(i, recipe.name, recipe.isLearned, recipe.expansion, recipe.id, recipe.reagents, recipe.sourceInfo, recipe.isCollectible, recipe.isCollected)
         
         -- Restore selected state from saved data
-        if ReagentBankDB.selectedRecipes and ReagentBankDB.selectedRecipes[recipe.id] then
+        if RPReagentAgentDB.selectedRecipes and RPReagentAgentDB.selectedRecipes[recipe.id] then
             recipeFrame.checkbox:SetChecked(true)
         else
             recipeFrame.checkbox:SetChecked(false)
         end
         
         -- Restore quantity value from saved data
-        if ReagentBankDB.recipeQuantities and ReagentBankDB.recipeQuantities[recipe.id] then
-            recipeFrame.quantityBox:SetText(tostring(ReagentBankDB.recipeQuantities[recipe.id]))
+        if RPReagentAgentDB.recipeQuantities and RPReagentAgentDB.recipeQuantities[recipe.id] then
+            recipeFrame.quantityBox:SetText(tostring(RPReagentAgentDB.recipeQuantities[recipe.id]))
         else
             recipeFrame.quantityBox:SetText("")
         end
@@ -1706,8 +1726,8 @@ local scanButton = CreateModernButton(trackerContainer, "Scan", {r=0.0, g=0.53, 
 scanButton:SetSize(100, 45)
 scanButton:SetPoint("TOP", trackerContainer, "TOP", -110, -10)
 scanButton:SetScript("OnClick", function()
-    if ReagentBank and ReagentBank.ScanCharacterReagents then
-        ReagentBank:ScanCharacterReagents()
+    if RPReagentAgent and RPReagentAgent.ScanCharacterReagents then
+        RPReagentAgent:ScanCharacterReagents()
     end
 end)
 
@@ -1723,17 +1743,17 @@ clearCurrentButton:SetScript("OnClick", function()
     local realmName = GetRealmName()
     local characterKey = playerName .. "-" .. realmName
     
-    if ReagentBankTrackerDB and ReagentBankTrackerDB.characterReagents and ReagentBankTrackerDB.characterReagents[characterKey] then
-        ReagentBankTrackerDB.characterReagents[characterKey] = nil
+    if RPReagentAgentTrackerDB and RPReagentAgentTrackerDB.characterReagents and RPReagentAgentTrackerDB.characterReagents[characterKey] then
+        RPReagentAgentTrackerDB.characterReagents[characterKey] = nil
         collapsedCharacters[characterKey] = nil
         collapsedSections[characterKey .. "_bags"] = nil
         collapsedSections[characterKey .. "_bank"] = nil
         if UpdateTrackerDisplay then
             UpdateTrackerDisplay()
         end
-        print("|cFF00FF00ReagentBank:|r Cleared data for " .. characterKey)
+        print("|cFF00FF00RPReagentAgent:|r Cleared data for " .. characterKey)
     else
-        print("|cFFFF0000ReagentBank:|r No data found for current character")
+        print("|cFFFF0000RPReagentAgent:|r No data found for current character")
     end
 end)
 
@@ -1743,19 +1763,19 @@ clearAllButton:SetSize(100, 45)
 clearAllButton:SetPoint("LEFT", clearCurrentButton, "RIGHT", 10, 0)
 clearAllButton:SetScript("OnClick", function()
     -- Confirmation dialog
-    StaticPopupDialogs["REAGENTBANK_CLEAR_TRACKER"] = {
+    StaticPopupDialogs["RPREAGENTAGENT_CLEAR_TRACKER"] = {
         text = "Are you sure you want to clear ALL character reagent data?\n\nThis cannot be undone!",
         button1 = "Yes, Clear All",
         button2 = "Cancel",
         OnAccept = function()
-            if ReagentBankTrackerDB then
-                ReagentBankTrackerDB.characterReagents = {}
+            if RPReagentAgentTrackerDB then
+                RPReagentAgentTrackerDB.characterReagents = {}
                 collapsedCharacters = {}
                 collapsedSections = {}
                 if UpdateTrackerDisplay then
                     UpdateTrackerDisplay()
                 end
-                print("|cFF00FF00ReagentBank:|r All character data cleared!")
+                print("|cFF00FF00RPReagentAgent:|r All character data cleared!")
             end
         end,
         timeout = 0,
@@ -1763,17 +1783,17 @@ clearAllButton:SetScript("OnClick", function()
         hideOnEscape = true,
         preferredIndex = 3,
     }
-    StaticPopup_Show("REAGENTBANK_CLEAR_TRACKER")
+    StaticPopup_Show("RPREAGENTAGENT_CLEAR_TRACKER")
 end)
 
 -- Expansion filter
 local trackerExpansion = "All"
 local trackerExpansionOptions = {}
 for _, exp in ipairs({"All", "Classic", "TBC", "WotLK", "Cataclysm", "MoP", "WoD", "Legion", "BfA", "Shadowlands", "Dragonflight", "TWW", "Midnight"}) do
-    table.insert(trackerExpansionOptions, {text = ReagentBank.ExpansionData[exp].name, value = exp})
+    table.insert(trackerExpansionOptions, {text = RPReagentAgent.ExpansionData[exp].name, value = exp})
 end
 
-local trackerExpansionDropdown = CreateModernDropdown(trackerContainer, "Expansion:", trackerExpansionOptions, ReagentBank.ExpansionData["All"].name, function(value)
+local trackerExpansionDropdown = CreateModernDropdown(trackerContainer, "Expansion:", trackerExpansionOptions, RPReagentAgent.ExpansionData["All"].name, function(value)
     trackerExpansion = value
     UpdateTrackerDisplay()
 end)
@@ -1782,12 +1802,12 @@ trackerExpansionDropdown:SetPoint("TOP", trackerContainer, "TOP", 0, -65)
 -- Profession filter
 local trackerProfession = "All"
 local trackerProfessionOptions = {}
-for key, data in pairs(ReagentBank.ProfessionData) do
+for key, data in pairs(RPReagentAgent.ProfessionData) do
     table.insert(trackerProfessionOptions, {text = data.name, value = key})
 end
 table.sort(trackerProfessionOptions, function(a, b) return a.text < b.text end)
 
-local trackerProfessionDropdown = CreateModernDropdown(trackerContainer, "Trade Goods:", trackerProfessionOptions, ReagentBank.TradeGoodsData["All"].name, function(value)
+local trackerProfessionDropdown = CreateModernDropdown(trackerContainer, "Trade Goods:", trackerProfessionOptions, RPReagentAgent.TradeGoodsData["All"].name, function(value)
     trackerProfession = value
     UpdateTrackerDisplay()
 end)
@@ -2037,7 +2057,7 @@ UpdateTrackerDisplay = function()
         end
     end
     
-    if not ReagentBankTrackerDB or not ReagentBankTrackerDB.characterReagents or not next(ReagentBankTrackerDB.characterReagents) then
+    if not RPReagentAgentTrackerDB or not RPReagentAgentTrackerDB.characterReagents or not next(RPReagentAgentTrackerDB.characterReagents) then
         noDataMessage:Show()
         return
     end
@@ -2049,7 +2069,7 @@ UpdateTrackerDisplay = function()
 
     -- Get character keys and sort them alphabetically
     local characterKeys = {}
-    for characterKey in pairs(ReagentBankTrackerDB.characterReagents) do
+    for characterKey in pairs(RPReagentAgentTrackerDB.characterReagents) do
         table.insert(characterKeys, characterKey)
     end
     table.sort(characterKeys, function(a, b)
@@ -2058,7 +2078,7 @@ UpdateTrackerDisplay = function()
 
     -- Iterate through each character in sorted order
     for _, characterKey in ipairs(characterKeys) do
-        local data = ReagentBankTrackerDB.characterReagents[characterKey]
+        local data = RPReagentAgentTrackerDB.characterReagents[characterKey]
         -- If searching, check if this character has any matching items
         local shouldShowCharacter = true
         if searchText ~= "" then
@@ -2117,13 +2137,13 @@ UpdateTrackerDisplay = function()
         
         -- Calculate totals
         local totalBags = 0
-        local totalReagentBank = 0
+        local totalRPReagentAgent = 0
         local totalBank = 0
         if data.bags then
             for _ in pairs(data.bags) do totalBags = totalBags + 1 end
         end
         if data.reagentBank then
-            for _ in pairs(data.reagentBank) do totalReagentBank = totalReagentBank + 1 end
+            for _ in pairs(data.reagentBank) do totalRPReagentAgent = totalRPReagentAgent + 1 end
         end
         if data.bank then
             for _ in pairs(data.bank) do totalBank = totalBank + 1 end
@@ -2138,13 +2158,13 @@ UpdateTrackerDisplay = function()
         local charTotals = charHeaderFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         charTotals:SetPoint("TOPLEFT", charHeader, "BOTTOMLEFT", 0, -2)
         local totalsText = ""
-        if totalBags > 0 or totalReagentBank > 0 or totalBank > 0 then
+        if totalBags > 0 or totalRPReagentAgent > 0 or totalBank > 0 then
             local parts = {}
             if totalBags > 0 then
                 table.insert(parts, "Bags: " .. totalBags)
             end
-            if totalReagentBank > 0 then
-                table.insert(parts, "Reagent Bank: " .. totalReagentBank)
+            if totalRPReagentAgent > 0 then
+                table.insert(parts, "Reagent Bank: " .. totalRPReagentAgent)
             end
             if totalBank > 0 then
                 table.insert(parts, "Bank: " .. totalBank)
@@ -2241,19 +2261,19 @@ UpdateTrackerDisplay = function()
                                 GameTooltip:SetItemByID(itemID)
                                 
                                 -- Add expansion info
-                                if ReagentBank and ReagentBank.GetItemExpansion then
-                                    local expansion = ReagentBank.GetItemExpansion(itemID)
-                                    if expansion and ReagentBank.ExpansionData[expansion] then
+                                if RPReagentAgent and RPReagentAgent.GetItemExpansion then
+                                    local expansion = RPReagentAgent.GetItemExpansion(itemID)
+                                    if expansion and RPReagentAgent.ExpansionData[expansion] then
                                         GameTooltip:AddLine(" ")
-                                        GameTooltip:AddLine("|cFFFFAA00Expansion:|r " .. ReagentBank.ExpansionData[expansion].name)
+                                        GameTooltip:AddLine("|cFFFFAA00Expansion:|r " .. RPReagentAgent.ExpansionData[expansion].name)
                                     end
                                 end
                                 
                                 -- Add profession info
-                                if ReagentBank and ReagentBank.GetItemProfession then
-                                    local profession = ReagentBank.GetItemProfession(itemID)
-                                    if profession and ReagentBank.ProfessionData[profession] then
-                                        GameTooltip:AddLine("|cFFFFAA00Trade Goods:|r " .. ReagentBank.TradeGoodsData[profession].name)
+                                if RPReagentAgent and RPReagentAgent.GetItemProfession then
+                                    local profession = RPReagentAgent.GetItemProfession(itemID)
+                                    if profession and RPReagentAgent.ProfessionData[profession] then
+                                        GameTooltip:AddLine("|cFFFFAA00Trade Goods:|r " .. RPReagentAgent.TradeGoodsData[profession].name)
                                     end
                                 end
                                 
@@ -2331,19 +2351,19 @@ UpdateTrackerDisplay = function()
                                 GameTooltip:SetItemByID(itemID)
                                 
                                 -- Add expansion info
-                                if ReagentBank and ReagentBank.GetItemExpansion then
-                                    local expansion = ReagentBank.GetItemExpansion(itemID)
-                                    if expansion and ReagentBank.ExpansionData[expansion] then
+                                if RPReagentAgent and RPReagentAgent.GetItemExpansion then
+                                    local expansion = RPReagentAgent.GetItemExpansion(itemID)
+                                    if expansion and RPReagentAgent.ExpansionData[expansion] then
                                         GameTooltip:AddLine(" ")
-                                        GameTooltip:AddLine("|cFFFFAA00Expansion:|r " .. ReagentBank.ExpansionData[expansion].name)
+                                        GameTooltip:AddLine("|cFFFFAA00Expansion:|r " .. RPReagentAgent.ExpansionData[expansion].name)
                                     end
                                 end
                                 
                                 -- Add profession info
-                                if ReagentBank and ReagentBank.GetItemProfession then
-                                    local profession = ReagentBank.GetItemProfession(itemID)
-                                    if profession and ReagentBank.ProfessionData[profession] then
-                                        GameTooltip:AddLine("|cFFFFAA00Trade Goods:|r " .. ReagentBank.TradeGoodsData[profession].name)
+                                if RPReagentAgent and RPReagentAgent.GetItemProfession then
+                                    local profession = RPReagentAgent.GetItemProfession(itemID)
+                                    if profession and RPReagentAgent.ProfessionData[profession] then
+                                        GameTooltip:AddLine("|cFFFFAA00Trade Goods:|r " .. RPReagentAgent.TradeGoodsData[profession].name)
                                     end
                                 end
                                 
@@ -2421,19 +2441,19 @@ UpdateTrackerDisplay = function()
                                 GameTooltip:SetItemByID(itemID)
                                 
                                 -- Add expansion info
-                                if ReagentBank and ReagentBank.GetItemExpansion then
-                                    local expansion = ReagentBank.GetItemExpansion(itemID)
-                                    if expansion and ReagentBank.ExpansionData[expansion] then
+                                if RPReagentAgent and RPReagentAgent.GetItemExpansion then
+                                    local expansion = RPReagentAgent.GetItemExpansion(itemID)
+                                    if expansion and RPReagentAgent.ExpansionData[expansion] then
                                         GameTooltip:AddLine(" ")
-                                        GameTooltip:AddLine("|cFFFFAA00Expansion:|r " .. ReagentBank.ExpansionData[expansion].name)
+                                        GameTooltip:AddLine("|cFFFFAA00Expansion:|r " .. RPReagentAgent.ExpansionData[expansion].name)
                                     end
                                 end
                                 
                                 -- Add profession info
-                                if ReagentBank and ReagentBank.GetItemProfession then
-                                    local profession = ReagentBank.GetItemProfession(itemID)
-                                    if profession and ReagentBank.ProfessionData[profession] then
-                                        GameTooltip:AddLine("|cFFFFAA00Profession:|r " .. ReagentBank.ProfessionData[profession].name)
+                                if RPReagentAgent and RPReagentAgent.GetItemProfession then
+                                    local profession = RPReagentAgent.GetItemProfession(itemID)
+                                    if profession and RPReagentAgent.ProfessionData[profession] then
+                                        GameTooltip:AddLine("|cFFFFAA00Profession:|r " .. RPReagentAgent.ProfessionData[profession].name)
                                     end
                                 end
                                 
@@ -2461,8 +2481,8 @@ end
 
 -- Update display after scan
 scanButton:SetScript("OnClick", function()
-    if ReagentBank and ReagentBank.ScanCharacterReagents then
-        ReagentBank:ScanCharacterReagents()
+    if RPReagentAgent and RPReagentAgent.ScanCharacterReagents then
+        RPReagentAgent:ScanCharacterReagents()
         UpdateTrackerDisplay()
     end
 end)
@@ -2476,9 +2496,9 @@ local updatePending = false
 itemInfoFrame:RegisterEvent("GET_ITEM_INFO_RECEIVED")
 itemInfoFrame:SetScript("OnEvent", function(self, event, itemID)
     -- Only refresh if we're on the tracker tab and have tracker data
-    if currentTab == "Tracker" and ReagentBankTrackerDB and ReagentBankTrackerDB.characterReagents and not updatePending then
+    if currentTab == "Tracker" and RPReagentAgentTrackerDB and RPReagentAgentTrackerDB.characterReagents and not updatePending then
         -- Check if this item is in any character's data
-        for _, data in pairs(ReagentBankTrackerDB.characterReagents) do
+        for _, data in pairs(RPReagentAgentTrackerDB.characterReagents) do
             if (data.bags and data.bags[itemID]) or (data.bank and data.bank[itemID]) then
                 -- Debounce: schedule update for next frame to avoid infinite loop
                 updatePending = true
@@ -2492,7 +2512,7 @@ itemInfoFrame:SetScript("OnEvent", function(self, event, itemID)
     end
 end)
 
-function ReagentBankGUI.Toggle()
+function RPReagentAgentGUI.Toggle()
     if mainFrame:IsShown() then
         mainFrame:Hide()
     else
@@ -2504,18 +2524,18 @@ function ReagentBankGUI.Toggle()
     end
 end
 
-function ReagentBankGUI.Show()
+function RPReagentAgentGUI.Show()
     mainFrame:Show()
 end
 
-function ReagentBankGUI.Hide()
+function RPReagentAgentGUI.Hide()
     mainFrame:Hide()
 end
 
 -- ========== SETTINGS PANEL ==========
 
 -- Create settings panel
-local settingsFrame = CreateFrame("Frame", "ReagentBankSettingsFrame", UIParent, "BackdropTemplate")
+local settingsFrame = CreateFrame("Frame", "RPReagentAgentSettingsFrame", UIParent, "BackdropTemplate")
 settingsFrame:SetSize(450, 350)
 settingsFrame:SetPoint("CENTER")
 settingsFrame:SetMovable(true)
@@ -2541,7 +2561,7 @@ settingsFrame:SetBackdropBorderColor(0, 0.8, 1, 1)
 -- Title
 local settingsTitle = settingsFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 settingsTitle:SetPoint("TOP", settingsFrame, "TOP", 0, -15)
-settingsTitle:SetText("ReagentBank")
+settingsTitle:SetText("RPReagentAgent")
 settingsTitle:SetFont("Fonts\\FRIZQT__.TTF", 16, "OUTLINE")
 settingsTitle:SetTextColor(0, 0.83, 1)
 
@@ -2632,8 +2652,8 @@ scaleValueText:SetTextColor(0, 0.83, 1)
 
 -- Scale slider
 local scaleSlider = CreateFrame("Slider", nil, settingsPanel, "BackdropTemplate")
-ReagentBankGUI.scaleSlider = scaleSlider  -- Store reference for InitializeScale
-ReagentBankGUI.scaleValueText = scaleValueText  -- Store reference for InitializeScale
+RPReagentAgentGUI.scaleSlider = scaleSlider  -- Store reference for InitializeScale
+RPReagentAgentGUI.scaleValueText = scaleValueText  -- Store reference for InitializeScale
 scaleSlider:SetPoint("TOPLEFT", scaleLabel, "BOTTOMLEFT", 0, -10)
 scaleSlider:SetSize(260, 20)
 scaleSlider:SetOrientation("HORIZONTAL")
@@ -2662,7 +2682,7 @@ scaleSlider:SetScript("OnValueChanged", function(self, value)
     value = math.floor(value * 20 + 0.5) / 20 -- Round to 0.05
     scaleValueText:SetText(string.format("%.2f", value))
     mainFrame:SetScale(value)
-    ReagentBankTrackerDB.scale = value
+    RPReagentAgentTrackerDB.scale = value
 end)
 
 -- Scale info text
@@ -2711,7 +2731,7 @@ local helpPanel = tabPanels[2]
 
 local helpTitle = helpPanel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 helpTitle:SetPoint("TOP", helpPanel, "TOP", 0, -15)
-helpTitle:SetText("How to Use ReagentBank")
+helpTitle:SetText("How to Use RPReagentAgent")
 helpTitle:SetFont("Fonts\\FRIZQT__.TTF", 14, "OUTLINE")
 helpTitle:SetTextColor(0, 0.83, 1)
 
@@ -2859,13 +2879,13 @@ helpText:SetText([[|cFF00FF00Tracker Tab:|r
 • Quantities persist across profession window reopening
 
 |cFF00FF00Slash Commands:|r
-• /reagentbank check - Check reagents for selected recipes
-• /reagentbank selected - Show saved selected recipes
-• /reagentbank clear - Clear saved selected recipes
-• /rb check - Short form for check command
+• /rpreagentagent check - Check reagents for selected recipes
+• /rpreagentagent selected - Show saved selected recipes
+• /rpreagentagent clear - Clear saved selected recipes
+• /rpa check - Short form for check command
 
 |cFF00FF00Macro Support:|r
-Create a macro with: /reagentbank check
+Create a macro with: /rpreagentagent check
 This will check reagents for your selected recipes.]])
 helpText:SetFont("Fonts\\FRIZQT__.TTF", 12)
 helpText:SetWordWrap(true)
@@ -2891,7 +2911,7 @@ local aboutPanel = tabPanels[3]
 
 local aboutTitle = aboutPanel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 aboutTitle:SetPoint("TOP", aboutPanel, "TOP", 0, -15)
-aboutTitle:SetText("About ReagentBank")
+aboutTitle:SetText("About RPReagentAgent")
 aboutTitle:SetFont("Fonts\\FRIZQT__.TTF", 14, "OUTLINE")
 aboutTitle:SetTextColor(0, 0.83, 1)
 
@@ -3026,7 +3046,7 @@ aboutText:SetText([[|cFF00FF00Version:|r 2.2.11
 |cFF00FF00Author:|r Lil_Shorty
 
 |cFF00FF00Description:|r
-ReagentBank is a World of Warcraft addon that helps you manage your crafting reagents across your bags, bank, and reagent bank.
+RPReagentAgent is a World of Warcraft addon that helps you manage your crafting reagents across your bags, bank, and reagent bank.
 
 |cFF00FF00Features:|r
 • Track reagents across all characters
@@ -3037,11 +3057,11 @@ ReagentBank is a World of Warcraft addon that helps you manage your crafting rea
 • Macro support for quick reagent checking
 
 |cFF00FF00Saved Variables:|r
-• ReagentBankTrackerDB (Account-wide)
+• RPReagentAgentTrackerDB (Account-wide)
   - UI scale settings
   - Character reagent data
   
-• ReagentBankDB (Per-character)
+• RPReagentAgentDB (Per-character)
   - Recipe cache
   - Selected recipes
   - Recipe quantities
@@ -3069,7 +3089,7 @@ aboutScrollChild:SetScript("OnSizeChanged", function()
 end)
 
 -- Toggle function
-function ReagentBankGUI.ToggleSettings()
+function RPReagentAgentGUI.ToggleSettings()
     if settingsFrame:IsShown() then
         settingsFrame:Hide()
     else
@@ -3078,23 +3098,23 @@ function ReagentBankGUI.ToggleSettings()
 end
 
 -- Initialize scale after saved variables are loaded
-function ReagentBankGUI.InitializeScale()
-    if not ReagentBankTrackerDB then ReagentBankTrackerDB = {} end
-    if not ReagentBankTrackerDB.scale then
-        ReagentBankTrackerDB.scale = 1.0
+function RPReagentAgentGUI.InitializeScale()
+    if not RPReagentAgentTrackerDB then RPReagentAgentTrackerDB = {} end
+    if not RPReagentAgentTrackerDB.scale then
+        RPReagentAgentTrackerDB.scale = 1.0
     end
     
     -- Apply scale with pixel-perfect positioning
     local uiScale = UIParent:GetEffectiveScale()
-    mainFrame:SetScale(ReagentBankTrackerDB.scale)
+    mainFrame:SetScale(RPReagentAgentTrackerDB.scale)
     
     -- Force frame to snap to pixel grid to prevent blurry borders
     mainFrame:SetClampedToScreen(true)
     
-    if ReagentBankGUI.scaleSlider then
-        ReagentBankGUI.scaleSlider:SetValue(ReagentBankTrackerDB.scale)
+    if RPReagentAgentGUI.scaleSlider then
+        RPReagentAgentGUI.scaleSlider:SetValue(RPReagentAgentTrackerDB.scale)
     end
-    if ReagentBankGUI.scaleValueText then
-        ReagentBankGUI.scaleValueText:SetText(string.format("%.2f", ReagentBankTrackerDB.scale))
+    if RPReagentAgentGUI.scaleValueText then
+        RPReagentAgentGUI.scaleValueText:SetText(string.format("%.2f", RPReagentAgentTrackerDB.scale))
     end
 end

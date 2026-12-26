@@ -1,0 +1,11 @@
+## Interface: 120107
+## Title: RP Reagent Agent
+## Notes: Manage reagents in bank and warbank with expansion and trade goods filtering
+## Author: bblackmoor; original by Lil_Shorty
+## Version: 0.1.0
+## SavedVariables: RPReagentAgentTrackerDB
+## SavedVariablesPerCharacter: RPReagentAgentDB
+
+Core.lua
+TransferQueue.lua
+GUI.lua

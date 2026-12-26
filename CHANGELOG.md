@@ -1,3 +1,14 @@
+# RP Reagent Agent Changelog
+
+## 0.1.0 - Initial fork
+- Preserve original reagent, recipe and tracker functionality.
+- Replace bulk bank transfer loops with a shared confirmed transaction queue.
+- Add configurable pacing, progress and cancellation; stop on errors rather than retrying.
+- Use independent addon identifiers and SavedVariables.
+- Add a Lua 5.1 regression suite. Live client verification pending.
+
+## Original ReagentBankManager changelog
+
 # ReagentBankManager Changelog
 
 ## Version 2.2.12 - Game Update

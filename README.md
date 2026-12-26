@@ -1,0 +1,30 @@
+# RP Reagent Agent
+
+A World of Warcraft Retail reagent-management addon forked from [ReagentBankManager](https://www.curseforge.com/wow/addons/reagentbankmanager) by Lil_Shorty, under the MIT license. The baseline was the installed release with TOC version 2.2.11 and interface 120107.
+
+## What's different
+
+- Deposits, withdrawals and recipe withdrawals share one transaction queue.
+- At most one transfer is in flight. The queue waits until source and destination inventory state confirms movement, then waits at least 500 ms before the next operation.
+- Locked or changed sources, unavailable banks, occupied cursors, no eligible destinations, game errors, combat and five-second confirmation timeouts stop the queue; no automatic retries.
+- Progress and final counts reflect confirmed stacks and quantities. Cancelling stops future transfers, but a transfer already sent to the game may still complete.
+- Existing expansion, profession and trade-good filters and recipe and tracker tabs remain.
+
+## Installation
+
+Copy the addon files into the Retail Interface/AddOns/RPReagentAgent directory (not the repository's .git or tests directories). Disable the original ReagentBankManager addon before using the fork. The fork uses separate SavedVariables; existing settings and cached recipes are not automatically imported.
+
+Open with `/rpa` or `/rpreagentagent`. Click Deposit Reagents or Withdraw Reagents as usual. Click Cancel during a transfer or use `/rpa cancel`. Use `/rpa interval 500-5000` to configure the minimum post-confirmation delay in milliseconds (default 500).
+
+## Development
+
+From the repository root, run:
+
+    luac -p Core.lua
+    luac -p TransferQueue.lua
+    luac -p GUI.lua
+    lua tests/transfer_queue_test.lua
+
+The regression suite uses mocked WoW APIs. It checks asynchronous confirmations, pacing, failures and timeouts, cancellation, bank access loss, locks, cursor safety, full destinations, withdrawals and recipe quantities. Live Warband Bank behavior must still be verified in game. The exact Blizzard server limits are not known.
+
+Original copyright and MIT license attribution are retained in LICENSE.
