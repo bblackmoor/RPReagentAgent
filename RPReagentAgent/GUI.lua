@@ -29,7 +29,7 @@ mainFrame:SetBackdropBorderColor(0, 0.8, 1, 1)
 
 -- Logo icon
 local logoIcon = mainFrame:CreateTexture(nil, "ARTWORK")
-logoIcon:SetTexture("Interface\\AddOns\\RPReagentAgent\\assets\\RBM_64x64_transparent")
+logoIcon:SetTexture("Interface\\AddOns\\RPReagentAgent\\media\\RBM_64x64_transparent")
 logoIcon:SetSize(32, 32)
 logoIcon:SetPoint("TOP", mainFrame, "TOP", -110, -12)
 

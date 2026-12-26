@@ -11,7 +11,7 @@ from zipfile import ZipFile, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parents[1]
 ADDON = "RPReagentAgent"
-TOC = f"{ADDON}.toc"
+TOC = f"{ADDON}/{ADDON}.toc"
 CHANGELOG = "CHANGELOG.md"
 VERSION = re.compile(r"^## Version: ([0-9]+\.[0-9]+\.[0-9]+)[ \t]*$", re.M)
 HEADING = re.compile(r"^## (Unreleased|[0-9]+\.[0-9]+\.[0-9]+)(?:[ \t]+[—-][ \t]+[^\n]*)?[ \t]*$", re.M)
@@ -135,7 +135,8 @@ def prepare():
     require(version_field, "TOC must contain a numeric three-part version")
     current = version_field.group(1)
     heading, end = first_section(staged_notes)
-    old_toc = git("show", f"HEAD:{TOC}", optional=True) or ""
+    old_toc = (git("show", f"HEAD:{TOC}", optional=True)
+               or git("show", f"HEAD:{ADDON}.toc", optional=True) or "")
     old_notes = git("show", f"HEAD:{CHANGELOG}", optional=True) or ""
     old_version = VERSION.search(old_toc)
     protect_released_notes(old_notes, staged_notes)
@@ -175,7 +176,9 @@ def prepare():
 
 
 def expected_files(toc):
-    names = {TOC, CHANGELOG, "LICENSE", "README.md"}
+    addon_root = ROOT / ADDON
+    files = {name: ROOT / name for name in (CHANGELOG, "LICENSE", "README.md")}
+    files[f"{ADDON}.toc"] = ROOT / TOC
     for line in toc.splitlines():
         line = line.strip().replace("\\", "/")
         if not line or line.startswith("#"):
@@ -183,11 +186,16 @@ def expected_files(toc):
         path = PurePosixPath(line)
         require(not path.is_absolute() and ".." not in path.parts and ":" not in line,
                 f"Unsafe TOC path: {line}")
-        names.add(path.as_posix())
-    names.update(p.relative_to(ROOT).as_posix() for p in (ROOT / "assets").rglob("*") if p.is_file())
-    for name in names:
-        require((ROOT / name).is_file(), f"Missing addon file: {name}")
-    return {f"{ADDON}/{name}": (ROOT / name).read_bytes() for name in sorted(names)}
+        files[path.as_posix()] = addon_root / path
+    media = addon_root / "media"
+    require(media.is_dir(), f"Missing addon media directory: {media}")
+    media_files = [p for p in media.rglob("*") if p.is_file()]
+    require(media_files, f"Empty addon media directory: {media}")
+    for path in media_files:
+        files[path.relative_to(addon_root).as_posix()] = path
+    for name, source in files.items():
+        require(source.is_file(), f"Missing addon file: {source}")
+    return {f"{ADDON}/{name}": files[name].read_bytes() for name in sorted(files)}
 
 
 def verify_archive(path, toc):

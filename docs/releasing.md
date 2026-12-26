@@ -51,8 +51,9 @@ To build the identical kind of ZIP locally:
 
     python scripts/validate_release.py --package
 
-The ZIP is verified against the actual TOC runtime files, assets, README,
-changelog and license; test scripts and Git metadata are excluded.
+The ZIP is verified against the TOC runtime files and `media/` in
+`RPReagentAgent/`, plus the root README, changelog and license. It has a
+single top-level addon folder; test scripts and Git metadata are excluded.
 
 To publish a GitHub release, wait for the build of the intended commit to pass,
 then create and push an annotated tag named v followed by the exact TOC

@@ -34,7 +34,7 @@ jobs:
         run: |
           git show --format= --check HEAD
           python3 -m unittest discover -s tests -p 'test_*.py'
-          for file in Core.lua TransferQueue.lua GUI.lua; do luac5.1 -p "$file"; done
+          for file in RPReagentAgent/Core.lua RPReagentAgent/TransferQueue.lua RPReagentAgent/GUI.lua; do luac5.1 -p "$file"; done
           lua5.1 tests/transfer_queue_test.lua
       - name: Build and verify addon ZIP
         run: |

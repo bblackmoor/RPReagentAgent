@@ -28,7 +28,7 @@ class VersionTests(unittest.TestCase):
         self.git("config", "core.hooksPath", ".test-no-hooks")
         self.write(release.TOC, "## Version: 0.1.1\nCore.lua\n")
         self.write(release.CHANGELOG, "# RP Reagent Agent Changelog\n\n## 0.1.1 — Initial\n\n- Original notes.\n")
-        self.write("Core.lua", "-- initial\n")
+        self.write("RPReagentAgent/Core.lua", "-- initial\n")
         self.git("add", ".")
         self.git("commit", "-qm", "Initial")
 
@@ -44,8 +44,8 @@ class VersionTests(unittest.TestCase):
             stream.write(text)
 
     def staged_change(self):
-        self.write("Core.lua", "-- updated\n")
-        self.git("add", "Core.lua")
+        self.write("RPReagentAgent/Core.lua", "-- updated\n")
+        self.git("add", "RPReagentAgent/Core.lua")
 
     def check_version(self, expected):
         self.assertEqual(release.validate(release.index(release.TOC), release.index(release.CHANGELOG))[0], expected)
@@ -54,14 +54,14 @@ class VersionTests(unittest.TestCase):
         self.staged_change()
         self.assertEqual(release.prepare(), "0.1.2")
         self.check_version("0.1.2")
-        self.assertIn("- Update \x60Core.lua\x60.", release.index(release.CHANGELOG))
+        self.assertIn("- Update \x60RPReagentAgent/Core.lua\x60.", release.index(release.CHANGELOG))
         self.assertIn("- Original notes.", release.index(release.CHANGELOG))
         self.assertNotIn(b"\r\n", (self.root / release.TOC).read_bytes())
         self.assertEqual(self.git("diff", "--name-only"), "")
         self.git("commit", "-qm", "Prepared")
         self.assertEqual(self.git("rev-list", "--count", "HEAD"), "2")
-        self.write("Core.lua", "-- next change\n")
-        self.git("add", "Core.lua")
+        self.write("RPReagentAgent/Core.lua", "-- next change\n")
+        self.git("add", "RPReagentAgent/Core.lua")
         self.assertEqual(release.prepare(), "0.1.3")
 
     def test_handwritten_unreleased_notes(self):
@@ -125,8 +125,8 @@ class VersionTests(unittest.TestCase):
                 release.ROOT = old
 
     def staged_change_at(self, root):
-        (root / "Core.lua").write_text("-- changed\n", encoding="utf-8")
-        subprocess.run(["git", "add", "Core.lua"], cwd=root, check=True)
+        (root / "RPReagentAgent/Core.lua").write_text("-- changed\n", encoding="utf-8")
+        subprocess.run(["git", "add", "RPReagentAgent/Core.lua"], cwd=root, check=True)
 
     def test_mismatched_metadata_and_tag_rejected(self):
         toc = release.read(release.TOC)
@@ -136,11 +136,30 @@ class VersionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Tag must"):
             release.validate(toc, notes, "refs/tags/v0.1.2")
 
+    def test_package_requires_media(self):
+        for name in ("LICENSE", "README.md"):
+            self.write(name, "test payload")
+        toc = release.read(release.TOC)
+        with self.assertRaisesRegex(ValueError, "Missing addon media directory"):
+            release.expected_files(toc)
+        (self.root / "RPReagentAgent/media").mkdir()
+        with self.assertRaisesRegex(ValueError, "Empty addon media directory"):
+            release.expected_files(toc)
+
     def test_package_manifest_and_byte_validation(self):
-        for name in ("LICENSE", "README.md", "assets/icon.tga"):
+        for name in ("LICENSE", "README.md", "RPReagentAgent/media/icon.tga"):
             self.write(name, "test payload")
         toc = release.read(release.TOC)
         expected = release.expected_files(toc)
+        self.assertEqual(set(expected), {
+            "RPReagentAgent/RPReagentAgent.toc",
+            "RPReagentAgent/Core.lua",
+            "RPReagentAgent/media/icon.tga",
+            "RPReagentAgent/CHANGELOG.md",
+            "RPReagentAgent/LICENSE",
+            "RPReagentAgent/README.md",
+        })
+        self.assertEqual(expected["RPReagentAgent/media/icon.tga"], b"test payload")
         path = self.root / "test.zip"
         with ZipFile(path, "w") as archive:
             for name, data in expected.items():

@@ -1,5 +1,5 @@
 .githooks/* text eol=lf
 CHANGELOG.md text eol=lf
-RPReagentAgent.toc text eol=lf
+RPReagentAgent/RPReagentAgent.toc text eol=lf
 scripts/*.py text eol=lf
 tests/*.py text eol=lf

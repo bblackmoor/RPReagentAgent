@@ -341,7 +341,7 @@ minimapButton:RegisterForDrag("LeftButton")
 minimapButton:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 
 local icon = minimapButton:CreateTexture(nil, "BACKGROUND")
-icon:SetTexture("Interface\\AddOns\\RPReagentAgent\\assets\\RBM_64x64")
+icon:SetTexture("Interface\\AddOns\\RPReagentAgent\\media\\RBM_64x64")
 icon:SetSize(20, 20)
 icon:SetPoint("CENTER", 0, 1)
 

@@ -3,7 +3,7 @@ local function read(file)
     local f = assert(io.open(file, "rb"))
     local s = f:read("*a"); f:close(); return s
 end
-local core = read("Core.lua")
+local core = read("RPReagentAgent/Core.lua")
 local a = assert(core:find("SLASH_RPREAGENTAGENT1", 1, true))
 local b = assert(core:find("local function recipeNeeds(", 1, true))
 local c = assert(core:find("function RPReagentAgent:ScanRecipes()", b, true))
@@ -101,7 +101,7 @@ end
 local log=print
 print=function(m) messages[#messages+1]=tostring(m) end
 reset()
-dofile("TransferQueue.lua")
+dofile("RPReagentAgent/TransferQueue.lua")
 local function result(needle)
     for _,message in ipairs(messages) do if message:find(needle,1,true) then return true end end
     error("Missing result: "..needle.." messages: "..table.concat(messages," | "))
