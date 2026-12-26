@@ -1,5 +1,16 @@
 # RP Reagent Agent Changelog
 
+## 0.1.4 — 2026-12-26
+
+- Add `.gitattributes`.
+- Add `.githooks/pre-commit`.
+- Add `.github/workflows/release.yml`.
+- Add `.gitignore`.
+- Update `README.md`.
+- Add `docs/releasing.md`.
+- Add `scripts/validate_release.py`.
+- Add `tests/test_release_metadata.py`.
+
 ## 0.1.0 - Initial fork
 - Preserve original reagent, recipe and tracker functionality.
 - Replace bulk bank transfer loops with a shared confirmed transaction queue.

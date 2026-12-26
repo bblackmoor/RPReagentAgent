@@ -1,0 +1,16 @@
+#!/bin/sh
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+# Prefer the Windows launcher; use a Python 3 interpreter on other platforms.
+if command -v py >/dev/null 2>&1 && py -3 -c 'import sys; sys.exit(sys.version_info.major != 3)' 2>/dev/null; then
+    set -- py -3
+elif command -v python3 >/dev/null 2>&1 && python3 -c 'import sys; sys.exit(sys.version_info.major != 3)' 2>/dev/null; then
+    set -- python3
+elif command -v python >/dev/null 2>&1 && python -c 'import sys; sys.exit(sys.version_info.major != 3)' 2>/dev/null; then
+    set -- python
+else
+    echo "Python 3 is required for commit-count versioning." >&2
+    exit 1
+fi
+"$@" scripts/validate_release.py --prepare-staged
+"$@" scripts/validate_release.py --staged

@@ -1,0 +1,5 @@
+# Build outputs and test caches
+dist/
+.release/
+__pycache__/
+*.pyc
