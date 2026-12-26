@@ -406,12 +406,27 @@ autoOpenCheckbox:SetScript("OnClick", function(self)
     RPReagentAgentTrackerDB.autoOpen = self:GetChecked()
 end)
 
+-- Binding filter (applies to general deposit and withdrawal)
+local excludeBoundCheckbox = CreateFrame("CheckButton", nil, filtersContainer, "UICheckButtonTemplate")
+excludeBoundCheckbox:SetSize(24, 24)
+excludeBoundCheckbox:SetPoint("TOPLEFT", autoOpenCheckbox, "BOTTOMLEFT", 0, -3)
+excludeBoundCheckbox:SetChecked(Controller.GetExcludeBoundItems())
+
+local excludeBoundLabel = filtersContainer:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+excludeBoundLabel:SetPoint("LEFT", excludeBoundCheckbox, "RIGHT", 5, 0)
+excludeBoundLabel:SetText("Exclude Soulbound and Warbound")
+excludeBoundLabel:SetFont(Theme.Font, Theme.Sizes.Label)
+excludeBoundCheckbox:SetScript("OnClick", function(self)
+    Controller.SetExcludeBoundItems(self:GetChecked())
+end)
+
 -- Load saved checkbox state and cached recipes after addon loads
 local loadFrame = CreateFrame("Frame")
 loadFrame:RegisterEvent("ADDON_LOADED")
 loadFrame:SetScript("OnEvent", function(self, event, addonName)
     if addonName == "RPReagentAgent" then
         autoOpenCheckbox:SetChecked(RPReagentAgentTrackerDB and RPReagentAgentTrackerDB.autoOpen or false)
+        excludeBoundCheckbox:SetChecked(Controller.GetExcludeBoundItems())
 
         -- Load cached recipes (will show message if none cached)
         if RPReagentAgent and RPReagentAgent.LoadCachedRecipes then
@@ -423,13 +438,13 @@ loadFrame:SetScript("OnEvent", function(self, event, addonName)
 end)
 
 local depositButton = CreateModernButton(filtersContainer, "Deposit Reagents", Theme.Actions.Positive)
-depositButton:SetPoint("TOP", autoOpenCheckbox, "BOTTOM", 80, -27)
+depositButton:SetPoint("TOP", excludeBoundCheckbox, "BOTTOM", 80, -10)
 depositButton:SetScript("OnClick", function()
     Controller.Deposit(selectedExpansions, selectedProfession, excludedProfessions, selectedBankType)
 end)
 
 local withdrawButton = CreateModernButton(filtersContainer, "Withdraw Reagents", Theme.Actions.Withdraw)
-withdrawButton:SetPoint("TOP", depositButton, "BOTTOM", 0, -15)
+withdrawButton:SetPoint("TOP", depositButton, "BOTTOM", 0, -10)
 withdrawButton:SetScript("OnClick", function()
     Controller.Withdraw(selectedExpansions, selectedProfession, excludedProfessions, selectedBankType)
 end)

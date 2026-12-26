@@ -1,5 +1,14 @@
 # RP Reagent Agent Changelog
 
+## 0.1.7 — 2026-12-26
+
+- Update `README.md`.
+- Update `RPReagentAgent/core/Controller.lua`.
+- Update `RPReagentAgent/core/Core.lua`.
+- Update `RPReagentAgent/ui/GUI.lua`.
+- Update `tests/layers_test.lua`.
+- Update `tests/transfer_queue_test.lua`.
+
 ## 0.1.6 — 2026-12-26
 
 - Update `.github/workflows/release.yml`.

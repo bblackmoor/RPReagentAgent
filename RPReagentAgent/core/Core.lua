@@ -248,6 +248,59 @@ local function soulbound(bag, slot)
     return false
 end
 
+-- A binding is evaluated on the actual stack, not just its base item ID.
+-- The location APIs cover bound items; localized tooltip strings also catch
+-- account/Warband binding variants that are not consistently flagged.
+local bindingLabels = {
+    "ITEM_SOULBOUND", "ITEM_ACCOUNTBOUND", "ITEM_BNETACCOUNTBOUND",
+    "ITEM_BIND_TO_ACCOUNT", "ITEM_BIND_TO_BNETACCOUNT",
+    "ITEM_ACCOUNTBOUND_UNTIL_EQUIP", "ITEM_BIND_TO_ACCOUNT_UNTIL_EQUIP",
+}
+local englishBindingLabels = {
+    ["Soulbound"] = true, ["Warbound"] = true,
+    ["Warbound until equipped"] = true, ["Binds to Warband"] = true,
+    ["Binds to Warband until equipped"] = true,
+    ["Account Bound"] = true, ["Blizzard Account Bound"] = true,
+}
+local function boundItem(item, bag, slot)
+    if item.isBound then return true end
+    if ItemLocation and ItemLocation.CreateFromBagAndSlot and C_Item then
+        local location = ItemLocation:CreateFromBagAndSlot(bag, slot)
+        if C_Item.IsBound and C_Item.IsBound(location) then return true end
+        if C_Item.IsBoundToAccountUntilEquip and C_Item.IsBoundToAccountUntilEquip(location) then
+            return true
+        end
+    end
+    if C_Item then
+        local itemInfo = item.hyperlink or item.itemID
+        if C_Item.IsItemBindToAccount and C_Item.IsItemBindToAccount(itemInfo) then return true end
+        if C_Item.IsItemBindToAccountUntilEquip and C_Item.IsItemBindToAccountUntilEquip(itemInfo) then
+            return true
+        end
+    end
+    local tooltip = C_TooltipInfo and C_TooltipInfo.GetBagItem and C_TooltipInfo.GetBagItem(bag, slot)
+    for _, line in ipairs(tooltip and tooltip.lines or {}) do
+        local label = line.leftText
+        if label then
+            if englishBindingLabels[label] then return true end
+            for _, key in ipairs(bindingLabels) do
+                if label == _G[key] then return true end
+            end
+        end
+    end
+    return false
+end
+
+function RPReagentAgent:GetExcludeBoundItems()
+    -- Default on for safe bank transfers; a saved false is respected.
+    return not RPReagentAgentDB or RPReagentAgentDB.excludeBoundItems ~= false
+end
+
+function RPReagentAgent:SetExcludeBoundItems(exclude)
+    RPReagentAgentDB = RPReagentAgentDB or {}
+    RPReagentAgentDB.excludeBoundItems = not not exclude
+end
+
 local function collectTasks(bags, getAmount)
     local tasks = {}
     for _, bag in ipairs(bags) do
@@ -273,7 +326,7 @@ local function reverseBags(bags)
     return result
 end
 
-local function filterAmount(expansions, profession, exclusions, skipSoulbound)
+local function filterAmount(expansions, profession, exclusions, excludeBoundItems)
     if type(expansions) ~= "table" then expansions = {} end
     profession = profession or "All"
     if type(exclusions) ~= "table" then exclusions = {} end
@@ -281,7 +334,7 @@ local function filterAmount(expansions, profession, exclusions, skipSoulbound)
         local id = item.itemID
         if IsReagent(id) and MatchesExpansionFilter(id, expansions) and
            MatchesProfessionFilter(id, profession) and not ShouldExcludeItem(id, exclusions) and
-           (not skipSoulbound or not soulbound(bag, slot)) then
+           (not excludeBoundItems or not boundItem(item, bag, slot)) then
             return item.stackCount
         end
     end
@@ -290,7 +343,7 @@ end
 function RPReagentAgent:DepositReagents(selectedExpansions, professionFilter, excludedProfessions, bankType)
     if not transferReady(self) then return end
     local banks = self:TransferBankBags(bankType or "Bank")
-    local tasks = collectTasks(depositSources, filterAmount(selectedExpansions, professionFilter, excludedProfessions, false))
+    local tasks = collectTasks(depositSources, filterAmount(selectedExpansions, professionFilter, excludedProfessions, self:GetExcludeBoundItems()))
     self:StartTransfer("Deposit", tasks, banks)
 end
 
@@ -298,7 +351,7 @@ function RPReagentAgent:WithdrawReagents(selectedExpansions, professionFilter, e
     if not transferReady(self) then return end
     local banks = self:TransferBankBags(bankType or "Bank")
     if #banks == 0 then print("RP Reagent Agent: No accessible source bank tabs."); return end
-    local tasks = collectTasks(reverseBags(banks), filterAmount(selectedExpansions, professionFilter, excludedProfessions, true))
+    local tasks = collectTasks(reverseBags(banks), filterAmount(selectedExpansions, professionFilter, excludedProfessions, self:GetExcludeBoundItems()))
     self:StartTransfer("Withdraw", tasks, playerBags)
 end
 

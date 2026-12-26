@@ -35,6 +35,7 @@ function methods:HookScript(key, fn)
     self.scripts[key] = function(...) if old then old(...) end; fn(...) end
 end
 function methods:SetSize(w,h) self.width=w; self.height=h end
+function methods:SetPoint(...) self.point={...} end
 function methods:SetWidth(w) self.width=w end
 function methods:SetHeight(h) self.height=h end
 function methods:GetWidth() return self.width end
@@ -128,6 +129,24 @@ for _, frame in ipairs(frames) do
         frame.scripts.OnEvent(frame,"ADDON_LOADED","RPReagentAgent")
     end
 end
+-- The new checkbox is immediately below Auto-open with Bank and updates
+-- the per-character setting without moving any items itself.
+local autoOpen, excludeBound
+for _, frame in ipairs(frames) do
+    for _, region in ipairs(frame.regions) do
+        if region.text=="Auto-open with Bank" then autoOpen=region.point[2] end
+        if region.text=="Exclude Soulbound and Warbound" then excludeBound=region.point[2] end
+    end
+end
+assert(autoOpen and excludeBound and excludeBound.point[2]==autoOpen)
+assert(excludeBound:GetChecked() and Controller.GetExcludeBoundItems())
+excludeBound:SetChecked(false)
+excludeBound.scripts.OnClick(excludeBound)
+assert(not Controller.GetExcludeBoundItems() and RPReagentAgentDB.excludeBoundItems==false)
+excludeBound:SetChecked(true)
+excludeBound.scripts.OnClick(excludeBound)
+assert(Controller.GetExcludeBoundItems() and RPReagentAgentDB.excludeBoundItems==true)
+
 assert(Controller.GetMinimapPosition().x < 0)
 Controller.SaveMinimapPosition(3,4)
 assert(Controller.GetMinimapPosition().x==3 and RPReagentAgentTrackerDB.minimapButton.y==4)

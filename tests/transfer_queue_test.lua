@@ -9,7 +9,7 @@ local b = assert(core:find("local function recipeNeeds(", 1, true))
 local c = assert(core:find("function RPReagentAgent:ScanRecipes()", b, true))
 assert(loadstring(core:sub(1, a-1) .. core:sub(b,c-1)))()
 local Agent = RPReagentAgent
-local now, timers, bags, capacities, cursor, open, accessible, eventHandler, messages, attempts, accepted, clearCount, failAfter, failMode, delay
+local now, timers, bags, capacities, cursor, open, accessible, eventHandler, messages, attempts, accepted, clearCount, failAfter, failMode, delay, accountBoundLinks, untilEquipLinks
 local function schedule(dt, cb)
     local timer = {at=now+dt, callback=cb}
     function timer:Cancel() self.cancelled=true end
@@ -37,6 +37,8 @@ local function reset()
     cursor=nil; open=true; accessible=true; messages={}; attempts={}; accepted=0; clearCount=0
     failAfter=math.huge; failMode="error"; delay=0.2
     RPReagentAgentTrackerDB={}
+    RPReagentAgentDB={}
+    accountBoundLinks={}; untilEquipLinks={}
 end
 local function stack(id,count)
     return {itemID=id,stackCount=count,hyperlink="item:"..id,isLocked=false}
@@ -63,7 +65,18 @@ C_Item={
         return n
     end
 }
-C_TooltipInfo={GetBagItem=function() return {lines={}} end}
+-- Mock live item location and localization, not only static bind types.
+ItemLocation={CreateFromBagAndSlot=function(_,bag,slot) return {bag=bag,slot=slot} end}
+C_Item.IsBound=function(loc) return bags[loc.bag][loc.slot].apiBound or false end
+C_Item.IsBoundToAccountUntilEquip=function(loc) return bags[loc.bag][loc.slot].untilEquip or false end
+C_Item.IsItemBindToAccount=function(link) return accountBoundLinks[link] or false end
+C_Item.IsItemBindToAccountUntilEquip=function(link) return untilEquipLinks[link] or false end
+ITEM_ACCOUNTBOUND="Localized Warbound"
+ITEM_ACCOUNTBOUND_UNTIL_EQUIP="Localized Warbound until equipped"
+C_TooltipInfo={GetBagItem=function(bag,slot)
+    local s=bags[bag] and bags[bag][slot]
+    return {lines=s and s.bindingTooltip and {{leftText=s.bindingTooltip}} or {}}
+end}
 C_Container={
     GetContainerItemInfo=function(bag,slot) return bags[bag] and bags[bag][slot] end,
     GetContainerItemID=function(bag,slot) local i=bags[bag] and bags[bag][slot]; return i and i.itemID end,
@@ -174,4 +187,47 @@ test("configuration clamps lower limit and uses valid setting",function()
     Agent:SetTransferInterval(100); assert(Agent:TransferInterval()==0.5)
     Agent:SetTransferInterval(750); assert(Agent:TransferInterval()==0.75)
 end)
-log("All 13 transfer queue tests passed.")
+test("checked binding filter excludes soulbound and Warbound variants on deposit",function()
+    fill(9)
+    bags[5][1].isBound=true
+    bags[5][2].apiBound=true
+    bags[5][3].bindingTooltip=ITEM_ACCOUNTBOUND
+    bags[5][4].untilEquip=true
+    bags[5][5].bindingTooltip=ITEM_ACCOUNTBOUND_UNTIL_EQUIP
+    bags[5][6].bindingTooltip="Warbound"
+    -- Items 1007 and 1008 are recognized by the static account APIs.
+    accountBoundLinks["item:1007"]=true; untilEquipLinks["item:1008"]=true
+    assert(Agent:GetExcludeBoundItems())
+    Agent:DepositReagents({},"Alchemy",{},"Warbank")
+    advance(20)
+    assert(accepted==1)
+    for i=1,8 do assert(bags[5][i],"bound stack moved: "..i) end
+    assert(not bags[5][9])
+end)
+test("checked binding filter skips bound withdrawal but allows unbound",function()
+    bags[6][1]=stack(501,5); bags[6][1].isBound=true
+    bags[6][2]=stack(502,6); bags[6][2].bindingTooltip="Warbound"
+    bags[6][3]=stack(503,7); bags[6][3].bindingTooltip="Binds when picked up"
+    Agent:WithdrawReagents({},"Alchemy",{},"Bank")
+    advance(20)
+    assert(accepted==1 and bags[6][1] and bags[6][2] and not bags[6][3])
+end)
+test("unchecked binding filter allows both bound types in character bank",function()
+    Agent:SetExcludeBoundItems(false)
+    assert(not Agent:GetExcludeBoundItems() and RPReagentAgentDB.excludeBoundItems==false)
+    fill(2); bags[5][1].isBound=true; bags[5][2].bindingTooltip="Warbound"
+    Agent:DepositReagents({},"Alchemy",{},"Bank"); advance(20)
+    assert(accepted==2 and not bags[5][1] and not bags[5][2])
+    -- Mock the binding metadata on the stacks in their new slots.
+    bags[6][1].isBound=true; bags[6][2].bindingTooltip="Warbound"
+    Agent:WithdrawReagents({},"Alchemy",{},"Bank"); advance(40)
+    assert(accepted==4 and not bags[6][1] and not bags[6][2])
+end)
+test("recipe withdrawal remains unaffected by general binding filter",function()
+    assert(Agent:GetExcludeBoundItems())
+    bags[6][1]=stack(555,20); bags[6][1].isBound=true
+    Agent:WithdrawAllRecipeReagents({{reagents={{itemID=555,quantity=1}}}})
+    advance(20)
+    assert(accepted==1)
+end)
+log("All 17 transfer queue tests passed.")

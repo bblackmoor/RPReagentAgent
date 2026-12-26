@@ -44,6 +44,14 @@ function Controller.GetMinimapPosition()
     return RPReagentAgentTrackerDB.minimapButton
 end
 
+function Controller.GetExcludeBoundItems()
+    return Agent:GetExcludeBoundItems()
+end
+
+function Controller.SetExcludeBoundItems(exclude)
+    Agent:SetExcludeBoundItems(exclude)
+end
+
 function Controller.Deposit(expansions, profession, tradeGoods, bankType)
     Agent:DepositReagents(expansions, profession, tradeGoods, bankType)
 end
