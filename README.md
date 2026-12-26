@@ -8,7 +8,8 @@ A World of Warcraft Retail reagent-management addon forked from [ReagentBankMana
 - At most one transfer is in flight. The queue waits until source and destination inventory state confirms movement, then waits at least 500 ms before the next operation.
 - Locked or changed sources, unavailable banks, occupied cursors, no eligible destinations, game errors, combat and five-second confirmation timeouts stop the queue; no automatic retries.
 - Progress and final counts reflect confirmed stacks and quantities. Cancelling stops future transfers, but a transfer already sent to the game may still complete.
-- Existing expansion, profession and trade-good filters and recipe and tracker tabs remain.
+- A charcoal and gold interface with antique-bronze selection accents, matching RP Emote Menu's settings style.
+- Persistent bank preferences use on/off switches; existing expansion, profession, trade-good and recipe selections retain checkboxes.
 - **Exclude Soulbound and Warbound** (enabled by default, remembered per character) skips bound items during general deposit and withdrawal. Recipe-specific withdrawals are unaffected.
 
 ## Installation

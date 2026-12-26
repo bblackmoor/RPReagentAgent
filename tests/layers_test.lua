@@ -50,10 +50,13 @@ function methods:Show() self.shown=true end
 function methods:Hide() self.shown=false end
 function methods:IsShown() return self.shown end
 function methods:IsVisible() return self.shown end
+function methods:SetBackdrop(backdrop) self.backdrop=backdrop end
 function methods:SetBackdropColor(...) self.fill={...} end
 function methods:SetBackdropBorderColor(...) self.border={...} end
 function methods:SetTextColor(...) self.textColor={...} end
 function methods:SetTexture(path) self.texture=path end
+function methods:SetVertexColor(...) self.vertexColor={...} end
+function methods:ClearAllPoints() self.point=nil end
 function methods:SetFont(...) self.font={...} end
 function methods:GetChildren() return unpack(self.children) end
 function methods:GetRegions() return unpack(self.regions) end
@@ -129,40 +132,92 @@ for _, frame in ipairs(frames) do
         frame.scripts.OnEvent(frame,"ADDON_LOADED","RPReagentAgent")
     end
 end
--- The new checkbox is immediately below Auto-open with Bank and updates
--- the per-character setting without moving any items itself.
-local autoOpen, excludeBound
+-- The two switches keep their order and drive the same persisted preferences.
+-- Native checkboxes still exist for multiple-item selection.
+local autoOpen, excludeBound, selectionCheckbox
 for _, frame in ipairs(frames) do
+    if frame.kind=="CheckButton" then selectionCheckbox=frame end
     for _, region in ipairs(frame.regions) do
-        if region.text=="Auto-open with Bank" then autoOpen=region.point[2] end
-        if region.text=="Exclude Soulbound and Warbound" then excludeBound=region.point[2] end
+        if region.text=="Auto-open with Bank" then autoOpen=frame end
+        if region.text=="Exclude Soulbound and Warbound" then excludeBound=frame end
     end
 end
-assert(autoOpen and excludeBound and excludeBound.point[2]==autoOpen)
+assert(selectionCheckbox and autoOpen and excludeBound and excludeBound.point[2]==autoOpen)
+assert(autoOpen.kind=="Button" and excludeBound.kind=="Button")
+assert(not autoOpen:GetChecked() and not RPReagentAgentTrackerDB.autoOpen)
 assert(excludeBound:GetChecked() and Controller.GetExcludeBoundItems())
-excludeBound:SetChecked(false)
+local track=assert(excludeBound.children[1])
+local thumb=assert(track.regions[1])
+assert(track.width==44 and track.height==20 and thumb.width==16)
+assert(track.fill[1]==Theme.Colors.ActiveTabFill[1] and thumb.point[1]=="RIGHT")
+assert(thumb.vertexColor[1]==1)
 excludeBound.scripts.OnClick(excludeBound)
-assert(not Controller.GetExcludeBoundItems() and RPReagentAgentDB.excludeBoundItems==false)
-excludeBound:SetChecked(true)
+assert(not excludeBound:GetChecked() and not Controller.GetExcludeBoundItems() and RPReagentAgentDB.excludeBoundItems==false)
+assert(track.fill[1]==Theme.Colors.InputFill[1] and thumb.point[1]=="LEFT")
+assert(thumb.vertexColor[1]==Theme.Colors.InactiveText[1])
 excludeBound.scripts.OnClick(excludeBound)
-assert(Controller.GetExcludeBoundItems() and RPReagentAgentDB.excludeBoundItems==true)
+assert(excludeBound:GetChecked() and Controller.GetExcludeBoundItems() and RPReagentAgentDB.excludeBoundItems==true)
+autoOpen.scripts.OnClick(autoOpen)
+assert(autoOpen:GetChecked() and RPReagentAgentTrackerDB.autoOpen==true)
+autoOpen.scripts.OnClick(autoOpen)
+assert(not autoOpen:GetChecked() and RPReagentAgentTrackerDB.autoOpen==false)
+
+-- Initializing a switch updates the visual state but must not change saved values.
+local changes=0
+local toggle=Widgets.CreateToggle(main,"Demo preference",true,function(value)
+    changes=changes+1
+    assert(value==false)
+end)
+assert(toggle:GetChecked() and changes==0)
+toggle:SetChecked(false)
+toggle:SetChecked(true)
+assert(toggle:GetChecked() and changes==0)
+toggle.scripts.OnClick(toggle)
+assert(not toggle:GetChecked() and changes==1)
+toggle.scripts.OnEnter(toggle)
+assert(toggle.children[1].border[1]==Theme.Colors.ControlHoverBorder[1])
+toggle.scripts.OnLeave(toggle)
+assert(toggle.children[1].border[1]==Theme.Colors.ControlBorder[1])
 
 assert(Controller.GetMinimapPosition().x < 0)
 Controller.SaveMinimapPosition(3,4)
 assert(Controller.GetMinimapPosition().x==3 and RPReagentAgentTrackerDB.minimapButton.y==4)
 
 -- Shared widget appearance and a callback independent of application state.
-assert(Theme.MarkupText("@{Accent}@Example|r")=="|cFF00D4FFExample|r")
+assert(Theme.MarkupText("@{Accent}@Example|r")=="|cFFFFD100Example|r")
 assert(Theme.Font=="Fonts\\FRIZQT__.TTF")
 local active=false
 local clicked=false
 local tab=Widgets.CreateTab(main,"Demo",0,function() clicked=true;active=true end,function() return active end)
 tab:UpdateAppearance(false)
-assert(tab.border[1]==0.3 and tab.fill[4]==0.5)
+assert(tab.border[1]==0.45 and tab.fill[1]==0.22 and tab.fill[4]==1)
+assert(tab.backdrop.edgeSize==1)
+tab.scripts.OnEnter(tab)
+assert(tab.fill[1]==0.32)
 tab.scripts.OnClick(tab)
 assert(clicked and active)
 tab.scripts.OnLeave(tab)
-assert(tab.border[2]==0.53 and tab.fill[3]==1)
+assert(tab.border[2]==0.45 and tab.fill[1]==75.09375/255 and tab.fill[2]==59.0625/255 and tab.fill[3]==39.65625/255)
+assert(tab.regions[1].textColor[1]==1 and tab.regions[1].textColor[2]==1 and tab.regions[1].textColor[3]==1)
+assert(main.backdrop.edgeSize==1 and settings.backdrop.edgeSize==1)
+assert(main.fill[1]==settings.fill[1] and main.border[1]==0.45)
+local action=Widgets.CreateModernButton(main,"Save",Theme.Actions.Positive)
+assert(action.fill[1]==0.22 and action.border[1]==0.45 and action.backdrop.edgeSize==1)
+assert(action.regions[1].textColor[1]==1 and action.regions[1].font[2]==12)
+action.scripts.OnEnter(action)
+assert(action.fill[1]==0.32 and action.border[1]==0.62)
+action.scripts.OnLeave(action)
+assert(action.fill[1]==0.22 and action.border[1]==0.45)
+-- The settings tabs share the same selection and hover palette.
+local settingsTabs={}
+for _, child in ipairs(settings.children) do
+    if child.UpdateAppearance then settingsTabs[#settingsTabs+1]=child end
+end
+assert(#settingsTabs==3 and settingsTabs[1].fill[2]==59.0625/255)
+settingsTabs[2].scripts.OnClick(settingsTabs[2])
+assert(settingsTabs[1].fill[2]==0.22 and settingsTabs[2].fill[2]==59.0625/255)
+settingsTabs[1].scripts.OnClick(settingsTabs[1])
+assert(settingsTabs[1].fill[2]==59.0625/255 and settingsTabs[2].fill[2]==0.22)
 
 -- Domain queries do not need a frame. Match the original Boolean combinations.
 local recipe={recipeName="Silverleaf Tonic",expansion="Classic",isLearned=true,isCollectible=true,isCollected=false}

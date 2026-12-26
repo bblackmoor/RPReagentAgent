@@ -30,15 +30,8 @@ end
 -- Add to ESC key handler
 table.insert(UISpecialFrames, "RPReagentAgentMainFrame")
 
--- Modern dark backdrop
-mainFrame:SetBackdrop({
-    bgFile = Theme.Textures.DialogDark,
-    edgeFile = Theme.Textures.TooltipBorder,
-    tile = true,
-    tileSize = 32,
-    edgeSize = 16,
-    insets = { left = 4, right = 4, top = 4, bottom = 4 }
-})
+-- Flat charcoal backdrop
+mainFrame:SetBackdrop(Theme.FlatBackdrop)
 mainFrame:SetBackdropColor(unpack(Theme.Colors.WindowFill))
 mainFrame:SetBackdropBorderColor(unpack(Theme.Colors.WindowBorder))
 
@@ -52,7 +45,7 @@ logoIcon:SetPoint("TOP", mainFrame, "TOP", -110, -12)
 local title = mainFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 title:SetPoint("TOP", mainFrame, "TOP", 10, -19)
 title:SetText(Theme.MarkupText("@{Accent}@RP Reagent Agent|r"))
-title:SetFont(Theme.Font, Theme.Sizes.Title, "OUTLINE")
+title:SetFont(Theme.Font, Theme.Sizes.Title)
 
 -- Close button
 local closeBtn = CreateFrame("Button", nil, mainFrame)
@@ -235,7 +228,7 @@ for i, exp in ipairs(expansionList) do
         RPReagentAgentDB.selectedExpansions = selectedExpansions
     end)
 
-    local label = expansionCheckboxContainer:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    local label = expansionCheckboxContainer:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     label:SetPoint("LEFT", checkbox, "RIGHT", 5, 0)
     label:SetText(exp.name)
     label:SetFont(Theme.Font, Theme.Sizes.Label)
@@ -261,7 +254,7 @@ expSelectAllButton:SetScript("OnClick", function()
     RPReagentAgentDB.selectedExpansions = selectedExpansions
 end)
 
-local expDeselectAllButton = CreateModernButton(filtersContainer, "Deselect All", Theme.Actions.Destructive)
+local expDeselectAllButton = CreateModernButton(filtersContainer, "Deselect All", Theme.Actions.Neutral)
 expDeselectAllButton:SetSize(90, 22)
 expDeselectAllButton:SetPoint("LEFT", expSelectAllButton, "RIGHT", 5, 0)
 expDeselectAllButton:SetScript("OnClick", function()
@@ -316,7 +309,7 @@ for i, prof in ipairs(professionList) do
         RPReagentAgentDB.excludedProfessions = excludedProfessions
     end)
 
-    local label = excludeCheckboxContainer:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    local label = excludeCheckboxContainer:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     label:SetPoint("LEFT", checkbox, "RIGHT", 5, 0)
     label:SetText(prof.name)
     label:SetFont(Theme.Font, Theme.Sizes.Label)
@@ -343,7 +336,7 @@ selectAllButton:SetScript("OnClick", function()
     RPReagentAgentDB.excludedProfessions = excludedProfessions
 end)
 
-local deselectAllButton = CreateModernButton(filtersContainer, "Deselect All", Theme.Actions.Destructive)
+local deselectAllButton = CreateModernButton(filtersContainer, "Deselect All", Theme.Actions.Neutral)
 deselectAllButton:SetSize(90, 22)
 deselectAllButton:SetPoint("LEFT", selectAllButton, "RIGHT", 5, 0)
 deselectAllButton:SetScript("OnClick", function()
@@ -391,42 +384,28 @@ local bankTypeDropdown = CreateModernDropdown(filtersContainer, "Bank Type:", ba
 end)
 bankTypeDropdown:SetPoint("TOP", professionDropdown, "BOTTOM", 0, -10)
 
--- Auto-open checkbox
-local autoOpenCheckbox = CreateFrame("CheckButton", nil, filtersContainer, "UICheckButtonTemplate")
-autoOpenCheckbox:SetSize(24, 24)
-autoOpenCheckbox:SetPoint("TOP", bankTypeDropdown, "BOTTOM", -80, -15)
-
-local autoOpenLabel = filtersContainer:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-autoOpenLabel:SetPoint("LEFT", autoOpenCheckbox, "RIGHT", 5, 0)
-autoOpenLabel:SetText("Auto-open with Bank")
-autoOpenLabel:SetFont(Theme.Font, Theme.Sizes.Label)
-
-autoOpenCheckbox:SetScript("OnClick", function(self)
-    if not RPReagentAgentTrackerDB then RPReagentAgentTrackerDB = {} end
-    RPReagentAgentTrackerDB.autoOpen = self:GetChecked()
-end)
+-- Persistent preferences use switches rather than selection checkboxes.
+local autoOpenToggle = Widgets.CreateToggle(filtersContainer, "Auto-open with Bank",
+    RPReagentAgentTrackerDB and RPReagentAgentTrackerDB.autoOpen or false, function(checked)
+        if not RPReagentAgentTrackerDB then RPReagentAgentTrackerDB = {} end
+        RPReagentAgentTrackerDB.autoOpen = checked
+    end)
+autoOpenToggle:SetPoint("TOPLEFT", bankTypeDropdown, "BOTTOMLEFT", 0, -15)
 
 -- Binding filter (applies to general deposit and withdrawal)
-local excludeBoundCheckbox = CreateFrame("CheckButton", nil, filtersContainer, "UICheckButtonTemplate")
-excludeBoundCheckbox:SetSize(24, 24)
-excludeBoundCheckbox:SetPoint("TOPLEFT", autoOpenCheckbox, "BOTTOMLEFT", 0, -3)
-excludeBoundCheckbox:SetChecked(Controller.GetExcludeBoundItems())
+local excludeBoundToggle = Widgets.CreateToggle(filtersContainer, "Exclude Soulbound and Warbound",
+    Controller.GetExcludeBoundItems(), function(checked)
+        Controller.SetExcludeBoundItems(checked)
+    end)
+excludeBoundToggle:SetPoint("TOPLEFT", autoOpenToggle, "BOTTOMLEFT", 0, -3)
 
-local excludeBoundLabel = filtersContainer:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-excludeBoundLabel:SetPoint("LEFT", excludeBoundCheckbox, "RIGHT", 5, 0)
-excludeBoundLabel:SetText("Exclude Soulbound and Warbound")
-excludeBoundLabel:SetFont(Theme.Font, Theme.Sizes.Label)
-excludeBoundCheckbox:SetScript("OnClick", function(self)
-    Controller.SetExcludeBoundItems(self:GetChecked())
-end)
-
--- Load saved checkbox state and cached recipes after addon loads
+-- Load saved preference state and cached recipes after addon loads
 local loadFrame = CreateFrame("Frame")
 loadFrame:RegisterEvent("ADDON_LOADED")
 loadFrame:SetScript("OnEvent", function(self, event, addonName)
     if addonName == "RPReagentAgent" then
-        autoOpenCheckbox:SetChecked(RPReagentAgentTrackerDB and RPReagentAgentTrackerDB.autoOpen or false)
-        excludeBoundCheckbox:SetChecked(Controller.GetExcludeBoundItems())
+        autoOpenToggle:SetChecked(RPReagentAgentTrackerDB and RPReagentAgentTrackerDB.autoOpen or false)
+        excludeBoundToggle:SetChecked(Controller.GetExcludeBoundItems())
 
         -- Load cached recipes (will show message if none cached)
         if RPReagentAgent and RPReagentAgent.LoadCachedRecipes then
@@ -438,7 +417,7 @@ loadFrame:SetScript("OnEvent", function(self, event, addonName)
 end)
 
 local depositButton = CreateModernButton(filtersContainer, "Deposit Reagents", Theme.Actions.Positive)
-depositButton:SetPoint("TOP", excludeBoundCheckbox, "BOTTOM", 80, -10)
+depositButton:SetPoint("TOP", excludeBoundToggle, "BOTTOM", 0, -10)
 depositButton:SetScript("OnClick", function()
     Controller.Deposit(selectedExpansions, selectedProfession, excludedProfessions, selectedBankType)
 end)
@@ -449,17 +428,15 @@ withdrawButton:SetScript("OnClick", function()
     Controller.Withdraw(selectedExpansions, selectedProfession, excludedProfessions, selectedBankType)
 end)
 
-local infoText = filtersContainer:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+local infoText = filtersContainer:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 infoText:SetPoint("BOTTOM", filtersContainer, "BOTTOM", 0, 20)
 infoText:SetWidth(340)
 infoText:SetJustifyH("CENTER")
 infoText:SetText(Theme.MarkupText("@{Muted}@Bank or Warbank must be open to use this addon|r"))
 infoText:SetFont(Theme.Font, Theme.Sizes.Label)
 
-local cancelTransferButton = CreateFrame("Button", nil, mainFrame, "UIPanelButtonTemplate")
-cancelTransferButton:SetSize(62, 24)
+local cancelTransferButton = CreateModernButton(mainFrame, "Cancel", Theme.Actions.Destructive, 62, 24)
 cancelTransferButton:SetPoint("TOPLEFT", mainFrame, "TOPLEFT", 9, -12)
-cancelTransferButton:SetText("Cancel")
 cancelTransferButton:SetScript("OnClick", function() Controller.CancelTransfer() end)
 cancelTransferButton:Hide()
 
@@ -597,7 +574,7 @@ showLearnedCheckbox:SetSize(24, 24)
 showLearnedCheckbox:SetPoint("TOPLEFT", professionRecipesDropdown, "BOTTOMLEFT", 0, -10)
 showLearnedCheckbox:SetChecked(true)
 
-local showLearnedLabel = recipesContainer:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+local showLearnedLabel = recipesContainer:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 showLearnedLabel:SetPoint("LEFT", showLearnedCheckbox, "RIGHT", 5, 0)
 showLearnedLabel:SetText("Learned Recipes")
 showLearnedLabel:SetFont(Theme.Font, Theme.Sizes.Body)
@@ -607,7 +584,7 @@ showUnlearnedCheckbox:SetSize(24, 24)
 showUnlearnedCheckbox:SetPoint("TOPLEFT", showLearnedCheckbox, "BOTTOMLEFT", 0, -5)
 showUnlearnedCheckbox:SetChecked(true)
 
-local showUnlearnedLabel = recipesContainer:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+local showUnlearnedLabel = recipesContainer:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 showUnlearnedLabel:SetPoint("LEFT", showUnlearnedCheckbox, "RIGHT", 5, 0)
 showUnlearnedLabel:SetText("Unlearned Recipes")
 showUnlearnedLabel:SetFont(Theme.Font, Theme.Sizes.Body)
@@ -617,7 +594,7 @@ showCollectedCheckbox:SetSize(24, 24)
 showCollectedCheckbox:SetPoint("TOPLEFT", showLearnedCheckbox, "TOPRIGHT", 150, 0)
 showCollectedCheckbox:SetChecked(true)
 
-local showCollectedLabel = recipesContainer:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+local showCollectedLabel = recipesContainer:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 showCollectedLabel:SetPoint("LEFT", showCollectedCheckbox, "RIGHT", 5, 0)
 showCollectedLabel:SetText("Collected")
 showCollectedLabel:SetFont(Theme.Font, Theme.Sizes.Body)
@@ -627,7 +604,7 @@ showNotCollectedCheckbox:SetSize(24, 24)
 showNotCollectedCheckbox:SetPoint("TOPLEFT", showCollectedCheckbox, "BOTTOMLEFT", 0, -5)
 showNotCollectedCheckbox:SetChecked(true)
 
-local showNotCollectedLabel = recipesContainer:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+local showNotCollectedLabel = recipesContainer:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 showNotCollectedLabel:SetPoint("LEFT", showNotCollectedCheckbox, "RIGHT", 5, 0)
 showNotCollectedLabel:SetText("Not Collected")
 showNotCollectedLabel:SetFont(Theme.Font, Theme.Sizes.Body)
@@ -637,7 +614,7 @@ showSelectedOnlyCheckbox:SetSize(24, 24)
 showSelectedOnlyCheckbox:SetPoint("TOPLEFT", showUnlearnedCheckbox, "BOTTOMLEFT", 0, -5)
 showSelectedOnlyCheckbox:SetChecked(false)
 
-local showSelectedOnlyLabel = recipesContainer:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+local showSelectedOnlyLabel = recipesContainer:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 showSelectedOnlyLabel:SetPoint("LEFT", showSelectedOnlyCheckbox, "RIGHT", 5, 0)
 showSelectedOnlyLabel:SetText("Selected Only")
 showSelectedOnlyLabel:SetFont(Theme.Font, Theme.Sizes.Body)
@@ -672,16 +649,19 @@ if expansionLoaded and recipeExpansionDropdown.selectedText then
 end
 
 -- Search box
-local searchBoxLabel = recipesContainer:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+local searchBoxLabel = recipesContainer:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 searchBoxLabel:SetPoint("TOPLEFT", recipeExpansionDropdown, "BOTTOMLEFT", 5, -10)
 searchBoxLabel:SetText("Search:")
 searchBoxLabel:SetFont(Theme.Font, Theme.Sizes.Label)
 
-local searchBox = CreateFrame("EditBox", nil, recipesContainer, "InputBoxTemplate")
+local searchBox = CreateFrame("EditBox", nil, recipesContainer, "BackdropTemplate")
 searchBox:SetSize(300, 30)
 searchBox:SetPoint("TOPLEFT", searchBoxLabel, "BOTTOMLEFT", 0, -5)
 searchBox:SetAutoFocus(false)
-searchBox:SetFontObject(GameFontNormal)
+searchBox:SetFontObject("GameFontHighlight")
+searchBox:SetBackdrop(Theme.FlatBackdrop)
+searchBox:SetBackdropColor(unpack(Theme.Colors.InputFill))
+searchBox:SetBackdropBorderColor(unpack(Theme.Colors.ControlBorder))
 searchBox:SetTextInsets(8, 8, 0, 0)
 
 -- Search box placeholder text
@@ -728,7 +708,7 @@ borderFrame:SetBackdrop({
     edgeFile = Theme.Textures.White,
     tile = false,
     tileSize = 0,
-    edgeSize = 2,
+    edgeSize = Theme.BorderSize,
     insets = { left = 0, right = 0, top = 0, bottom = 0 }
 })
 borderFrame:SetBackdropBorderColor(unpack(Theme.Colors.ControlBorder))
@@ -757,7 +737,7 @@ recipeScrollBar:SetWidth(16)
 recipeScrollBar:SetBackdrop({
     bgFile = Theme.Textures.White,
     edgeFile = Theme.Textures.White,
-    edgeSize = 2,
+    edgeSize = Theme.BorderSize,
 })
 recipeScrollBar:SetBackdropColor(unpack(Theme.Colors.ScrollTrackFill))
 recipeScrollBar:SetBackdropBorderColor(unpack(Theme.Colors.ControlBorder))
@@ -797,7 +777,7 @@ recipeScrollUpButton:SetPoint("TOPRIGHT", scrollParent, "TOPRIGHT", -2, -2)
 recipeScrollUpButton:SetBackdrop({
     bgFile = Theme.Textures.White,
     edgeFile = Theme.Textures.White,
-    edgeSize = 2,
+    edgeSize = Theme.BorderSize,
 })
 recipeScrollUpButton:SetBackdropColor(unpack(Theme.Colors.SmallButtonFill))
 recipeScrollUpButton:SetBackdropBorderColor(unpack(Theme.Colors.ControlBorder))
@@ -828,7 +808,7 @@ recipeScrollDownButton:SetPoint("BOTTOMRIGHT", scrollParent, "BOTTOMRIGHT", -2, 
 recipeScrollDownButton:SetBackdrop({
     bgFile = Theme.Textures.White,
     edgeFile = Theme.Textures.White,
-    edgeSize = 2,
+    edgeSize = Theme.BorderSize,
 })
 recipeScrollDownButton:SetBackdropColor(unpack(Theme.Colors.SmallButtonFill))
 recipeScrollDownButton:SetBackdropBorderColor(unpack(Theme.Colors.ControlBorder))
@@ -911,11 +891,11 @@ local function CreateRecipeCheckbox(index, recipeName, isLearned, expansion, rec
     quantityBox:SetBackdrop({
         bgFile = Theme.Textures.White,
         edgeFile = Theme.Textures.White,
-        edgeSize = 2,
+        edgeSize = Theme.BorderSize,
     })
     quantityBox:SetBackdropColor(unpack(Theme.Colors.InputFill))
     quantityBox:SetBackdropBorderColor(unpack(Theme.Colors.ControlBorder))
-    quantityBox:SetFontObject("GameFontNormal")
+    quantityBox:SetFontObject("GameFontHighlight")
     quantityBox:SetTextColor(unpack(Theme.Colors.Text))
     quantityBox:SetAutoFocus(false)
     quantityBox:SetNumeric(true)
@@ -938,7 +918,7 @@ local function CreateRecipeCheckbox(index, recipeName, isLearned, expansion, rec
     end)
 
     -- Label (shortened to make room for quantity box)
-    local label = recipeFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    local label = recipeFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     label:SetPoint("LEFT", checkbox, "RIGHT", 5, 0)
     label:SetPoint("RIGHT", quantityBox, "LEFT", -5, 0)
 
@@ -1105,7 +1085,7 @@ local function CreateRecipeCheckbox(index, recipeName, isLearned, expansion, rec
 end
 
 -- Instructional message for first-time users
-local noRecipesMessage = scrollParent:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+local noRecipesMessage = scrollParent:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 noRecipesMessage:SetPoint("TOPLEFT", scrollParent, "TOPLEFT", 15, -20)
 noRecipesMessage:SetWidth(300)
 noRecipesMessage:SetJustifyH("LEFT")
@@ -1129,7 +1109,7 @@ exactAmountsCheckbox:SetScript("OnClick", function(self)
     RPReagentAgentDB.recipeSettings.exactAmounts = self:GetChecked()
 end)
 
-local exactAmountsLabel = recipesContainer:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+local exactAmountsLabel = recipesContainer:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 exactAmountsLabel:SetPoint("LEFT", exactAmountsCheckbox, "RIGHT", 5, 0)
 exactAmountsLabel:SetText("Withdraw exact amounts only")
 exactAmountsLabel:SetFont(Theme.Font, Theme.Sizes.Label)
@@ -1480,16 +1460,19 @@ end)
 trackerProfessionDropdown:SetPoint("TOP", trackerExpansionDropdown, "BOTTOM", 0, -10)
 
 -- Search box
-local trackerSearchLabel = trackerContainer:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+local trackerSearchLabel = trackerContainer:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 trackerSearchLabel:SetPoint("TOP", trackerProfessionDropdown, "BOTTOM", 0, -15)
 trackerSearchLabel:SetText("Search Item:")
 trackerSearchLabel:SetFont(Theme.Font, Theme.Sizes.Label)
 
-local trackerSearchBox = CreateFrame("EditBox", nil, trackerContainer, "InputBoxTemplate")
+local trackerSearchBox = CreateFrame("EditBox", nil, trackerContainer, "BackdropTemplate")
 trackerSearchBox:SetSize(300, 30)
 trackerSearchBox:SetPoint("TOP", trackerSearchLabel, "BOTTOM", 0, -5)
 trackerSearchBox:SetAutoFocus(false)
-trackerSearchBox:SetFontObject(GameFontNormal)
+trackerSearchBox:SetFontObject("GameFontHighlight")
+trackerSearchBox:SetBackdrop(Theme.FlatBackdrop)
+trackerSearchBox:SetBackdropColor(unpack(Theme.Colors.InputFill))
+trackerSearchBox:SetBackdropBorderColor(unpack(Theme.Colors.ControlBorder))
 trackerSearchBox:SetTextInsets(8, 30, 0, 0)  -- Add right padding for clear button
 
 local trackerSearchPlaceholder = trackerSearchBox:CreateFontString(nil, "OVERLAY", "GameFontDisable")
@@ -1555,7 +1538,7 @@ trackerBorderFrame:SetBackdrop({
     edgeFile = Theme.Textures.White,
     tile = false,
     tileSize = 0,
-    edgeSize = 2,
+    edgeSize = Theme.BorderSize,
     insets = { left = 0, right = 0, top = 0, bottom = 0 }
 })
 trackerBorderFrame:SetBackdropBorderColor(unpack(Theme.Colors.ControlBorder))
@@ -1582,7 +1565,7 @@ trackerScrollBar:SetWidth(16)
 trackerScrollBar:SetBackdrop({
     bgFile = Theme.Textures.White,
     edgeFile = Theme.Textures.White,
-    edgeSize = 2,
+    edgeSize = Theme.BorderSize,
 })
 trackerScrollBar:SetBackdropColor(unpack(Theme.Colors.ScrollTrackFill))
 trackerScrollBar:SetBackdropBorderColor(unpack(Theme.Colors.ControlBorder))
@@ -1617,7 +1600,7 @@ trackerScrollUpButton:SetPoint("TOPRIGHT", trackerScrollParent, "TOPRIGHT", -2, 
 trackerScrollUpButton:SetBackdrop({
     bgFile = Theme.Textures.White,
     edgeFile = Theme.Textures.White,
-    edgeSize = 2,
+    edgeSize = Theme.BorderSize,
 })
 trackerScrollUpButton:SetBackdropColor(unpack(Theme.Colors.SmallButtonFill))
 trackerScrollUpButton:SetBackdropBorderColor(unpack(Theme.Colors.ControlBorder))
@@ -1648,7 +1631,7 @@ trackerScrollDownButton:SetPoint("BOTTOMRIGHT", trackerScrollParent, "BOTTOMRIGH
 trackerScrollDownButton:SetBackdrop({
     bgFile = Theme.Textures.White,
     edgeFile = Theme.Textures.White,
-    edgeSize = 2,
+    edgeSize = Theme.BorderSize,
 })
 trackerScrollDownButton:SetBackdropColor(unpack(Theme.Colors.SmallButtonFill))
 trackerScrollDownButton:SetBackdropBorderColor(unpack(Theme.Colors.ControlBorder))
@@ -1693,7 +1676,7 @@ end)
 trackerScrollFrame:EnableMouseWheel(true)
 
 -- No data message
-local noDataMessage = trackerScrollParent:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+local noDataMessage = trackerScrollParent:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 noDataMessage:SetPoint("TOPLEFT", trackerScrollParent, "TOPLEFT", 15, -20)
 noDataMessage:SetWidth(300)
 noDataMessage:SetJustifyH("LEFT")
@@ -1745,7 +1728,7 @@ UpdateTrackerDisplay = function()
         charHeaderFrame:SetSize(300, 35)
         charHeaderFrame:SetPoint("TOPLEFT", trackerScrollChild, "TOPLEFT", 10, yOffset)
 
-        local expandIcon = charHeaderFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        local expandIcon = charHeaderFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
         expandIcon:SetPoint("LEFT", charHeaderFrame, "LEFT", 0, 5)
         -- Default to expanded if not set
         if collapsedCharacters[characterKey] == nil then
@@ -1759,10 +1742,10 @@ UpdateTrackerDisplay = function()
         local charHeader = charHeaderFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
         charHeader:SetPoint("TOPLEFT", expandIcon, "TOPRIGHT", 5, 0)
         charHeader:SetText(Theme.MarkupText("@{Accent}@") .. characterKey .. "|r")
-        charHeader:SetFont(Theme.Font, Theme.Sizes.Subheading, "OUTLINE")
+        charHeader:SetFont(Theme.Font, Theme.Sizes.Subheading)
 
         -- Totals on second line
-        local charTotals = charHeaderFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        local charTotals = charHeaderFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
         charTotals:SetPoint("TOPLEFT", charHeader, "BOTTOMLEFT", 0, -2)
         local totalsText = ""
         if totalBags > 0 or totalRPReagentAgent > 0 or totalBank > 0 then
@@ -1801,7 +1784,7 @@ UpdateTrackerDisplay = function()
         -- Only show details if not collapsed
         if not collapsedCharacters[characterKey] then
             -- Last scan time
-            local scanTime = trackerScrollChild:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+            local scanTime = trackerScrollChild:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
             scanTime:SetPoint("TOPLEFT", trackerScrollChild, "TOPLEFT", 25, yOffset)
             scanTime:SetText(Theme.MarkupText("@{Muted}@Last scanned: ") .. date("%Y-%m-%d %H:%M", data.lastScan) .. "|r")
             scanTime:SetFont(Theme.Font, Theme.Sizes.Small)
@@ -1814,7 +1797,7 @@ UpdateTrackerDisplay = function()
                 bagsHeaderFrame:SetSize(280, 16)
                 bagsHeaderFrame:SetPoint("TOPLEFT", trackerScrollChild, "TOPLEFT", 25, yOffset)
 
-                local bagsIcon = bagsHeaderFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+                local bagsIcon = bagsHeaderFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
                 bagsIcon:SetPoint("LEFT", bagsHeaderFrame, "LEFT", 0, 0)
                 -- Default to expanded if not set
                 if collapsedSections[bagsKey] == nil then
@@ -1823,7 +1806,7 @@ UpdateTrackerDisplay = function()
                 bagsIcon:SetText(collapsedSections[bagsKey] and Theme.MarkupText("@{White}@+|r") or Theme.MarkupText("@{White}@-|r"))
                 bagsIcon:SetFont(Theme.Font, Theme.Sizes.Button)
 
-                local bagsLabel = bagsHeaderFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+                local bagsLabel = bagsHeaderFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
                 bagsLabel:SetPoint("LEFT", bagsIcon, "RIGHT", 5, 0)
                 bagsLabel:SetText(Theme.MarkupText("@{Gold}@Bags|r"))
                 bagsLabel:SetFont(Theme.Font, Theme.Sizes.Label)
@@ -1855,7 +1838,7 @@ UpdateTrackerDisplay = function()
                             itemFrame:SetSize(280, 16)
                             itemFrame:SetPoint("TOPLEFT", trackerScrollChild, "TOPLEFT", 40, yOffset)
 
-                            local itemText = itemFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+                            local itemText = itemFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
                             itemText:SetPoint("LEFT", itemFrame, "LEFT", 0, 0)
                             itemText:SetText(itemName .. Theme.MarkupText(" @{Muted}@x") .. count .. "|r")
                             itemText:SetFont(Theme.Font, Theme.Sizes.Small)
@@ -1902,7 +1885,7 @@ UpdateTrackerDisplay = function()
                 reagentBankHeaderFrame:SetSize(280, 16)
                 reagentBankHeaderFrame:SetPoint("TOPLEFT", trackerScrollChild, "TOPLEFT", 25, yOffset)
 
-                local reagentBankIcon = reagentBankHeaderFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+                local reagentBankIcon = reagentBankHeaderFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
                 reagentBankIcon:SetPoint("LEFT", reagentBankHeaderFrame, "LEFT", 0, 0)
                 -- Default to expanded if not set
                 if collapsedSections[reagentBankKey] == nil then
@@ -1911,7 +1894,7 @@ UpdateTrackerDisplay = function()
                 reagentBankIcon:SetText(collapsedSections[reagentBankKey] and Theme.MarkupText("@{White}@+|r") or Theme.MarkupText("@{White}@-|r"))
                 reagentBankIcon:SetFont(Theme.Font, Theme.Sizes.Button)
 
-                local reagentBankLabel = reagentBankHeaderFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+                local reagentBankLabel = reagentBankHeaderFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
                 reagentBankLabel:SetPoint("LEFT", reagentBankIcon, "RIGHT", 5, 0)
                 reagentBankLabel:SetText(Theme.MarkupText("@{Success}@Reagent Bank|r"))
                 reagentBankLabel:SetFont(Theme.Font, Theme.Sizes.Label)
@@ -1943,7 +1926,7 @@ UpdateTrackerDisplay = function()
                             itemFrame:SetSize(280, 16)
                             itemFrame:SetPoint("TOPLEFT", trackerScrollChild, "TOPLEFT", 40, yOffset)
 
-                            local itemText = itemFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+                            local itemText = itemFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
                             itemText:SetPoint("LEFT", itemFrame, "LEFT", 0, 0)
                             itemText:SetText(itemName .. Theme.MarkupText(" @{Muted}@x") .. count .. "|r")
                             itemText:SetFont(Theme.Font, Theme.Sizes.Small)
@@ -1990,7 +1973,7 @@ UpdateTrackerDisplay = function()
                 bankHeaderFrame:SetSize(280, 16)
                 bankHeaderFrame:SetPoint("TOPLEFT", trackerScrollChild, "TOPLEFT", 25, yOffset)
 
-                local bankIcon = bankHeaderFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+                local bankIcon = bankHeaderFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
                 bankIcon:SetPoint("LEFT", bankHeaderFrame, "LEFT", 0, 0)
                 -- Default to expanded if not set
                 if collapsedSections[bankKey] == nil then
@@ -1999,7 +1982,7 @@ UpdateTrackerDisplay = function()
                 bankIcon:SetText(collapsedSections[bankKey] and Theme.MarkupText("@{White}@+|r") or Theme.MarkupText("@{White}@-|r"))
                 bankIcon:SetFont(Theme.Font, Theme.Sizes.Button)
 
-                local bankLabel = bankHeaderFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+                local bankLabel = bankHeaderFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
                 bankLabel:SetPoint("LEFT", bankIcon, "RIGHT", 5, 0)
                 bankLabel:SetText(Theme.MarkupText("@{Gold}@Bank|r"))
                 bankLabel:SetFont(Theme.Font, Theme.Sizes.Label)
@@ -2031,7 +2014,7 @@ UpdateTrackerDisplay = function()
                             itemFrame:SetSize(280, 16)
                             itemFrame:SetPoint("TOPLEFT", trackerScrollChild, "TOPLEFT", 40, yOffset)
 
-                            local itemText = itemFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+                            local itemText = itemFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
                             itemText:SetPoint("LEFT", itemFrame, "LEFT", 0, 0)
                             itemText:SetText(itemName .. Theme.MarkupText(" @{Muted}@x") .. count .. "|r")
                             itemText:SetFont(Theme.Font, Theme.Sizes.Small)
@@ -2148,14 +2131,7 @@ settingsFrame:SetFrameStrata("DIALOG")
 settingsFrame:SetFrameLevel(200)
 settingsFrame:Hide()
 
-settingsFrame:SetBackdrop({
-    bgFile = Theme.Textures.DialogDark,
-    edgeFile = Theme.Textures.TooltipBorder,
-    tile = true,
-    tileSize = 32,
-    edgeSize = 16,
-    insets = { left = 4, right = 4, top = 4, bottom = 4 }
-})
+settingsFrame:SetBackdrop(Theme.FlatBackdrop)
 settingsFrame:SetBackdropColor(unpack(Theme.Colors.SettingsFill))
 settingsFrame:SetBackdropBorderColor(unpack(Theme.Colors.WindowBorder))
 
@@ -2163,7 +2139,7 @@ settingsFrame:SetBackdropBorderColor(unpack(Theme.Colors.WindowBorder))
 local settingsTitle = settingsFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 settingsTitle:SetPoint("TOP", settingsFrame, "TOP", 0, -15)
 settingsTitle:SetText("RPReagentAgent")
-settingsTitle:SetFont(Theme.Font, Theme.Sizes.Large, "OUTLINE")
+settingsTitle:SetFont(Theme.Font, Theme.Sizes.Large)
 settingsTitle:SetTextColor(unpack(Theme.Colors.AccentText))
 
 -- Close button
@@ -2179,44 +2155,25 @@ local tabButtons = {}
 local tabPanels = {}
 local selectedTab = 1
 
--- Create tab buttons
+-- Create tab buttons using the same appearance as the main window.
 for i, tabName in ipairs(tabs) do
-    local tabBtn = CreateFrame("Button", nil, settingsFrame, "BackdropTemplate")
-    tabBtn:SetSize(140, 30)
-    tabBtn:SetPoint("TOPLEFT", settingsFrame, "TOPLEFT", 10 + ((i - 1) * 145), -45)
-
-    tabBtn:SetBackdrop({
-        bgFile = Theme.Textures.White,
-        edgeFile = Theme.Textures.White,
-        tile = false,
-        edgeSize = 2,
-        insets = { left = 0, right = 0, top = 0, bottom = 0 }
-    })
-    tabBtn:SetBackdropColor(unpack(Theme.Colors.InputFill))
-    tabBtn:SetBackdropBorderColor(unpack(Theme.Colors.ControlBorder))
-
-    local tabText = tabBtn:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    tabText:SetPoint("CENTER")
-    tabText:SetText(tabName)
-    tabText:SetFont(Theme.Font, Theme.Sizes.Body)
-
-    tabBtn:SetScript("OnClick", function()
-        -- Hide all panels
+    local tabBtn
+    tabBtn = Widgets.CreateTab(settingsFrame, tabName, i - 1, function()
         for _, panel in ipairs(tabPanels) do
             panel:Hide()
         end
-        -- Reset all button colors
-        for _, btn in ipairs(tabButtons) do
-            btn:SetBackdropColor(unpack(Theme.Colors.InputFill))
-            btn:SetBackdropBorderColor(unpack(Theme.Colors.ControlBorder))
-        end
-        -- Show selected panel and highlight button
-        tabPanels[i]:Show()
-        tabBtn:SetBackdropColor(unpack(Theme.Colors.SettingsActiveTabFill))
-        tabBtn:SetBackdropBorderColor(unpack(Theme.Colors.WindowBorder))
         selectedTab = i
+        tabPanels[i]:Show()
+        for index, btn in ipairs(tabButtons) do
+            btn:UpdateAppearance(index == selectedTab)
+        end
+    end, function()
+        return selectedTab == i
     end)
-
+    tabBtn:SetSize(140, 30)
+    tabBtn:ClearAllPoints()
+    tabBtn:SetPoint("TOPLEFT", settingsFrame, "TOPLEFT", 10 + ((i - 1) * 145), -45)
+    tabBtn:UpdateAppearance(i == selectedTab)
     table.insert(tabButtons, tabBtn)
 end
 
@@ -2229,8 +2186,6 @@ for i, tabName in ipairs(tabs) do
 
     if i == 1 then
         panel:Show()  -- Show first tab by default
-        tabButtons[1]:SetBackdropColor(unpack(Theme.Colors.SettingsActiveTabFill))
-        tabButtons[1]:SetBackdropBorderColor(unpack(Theme.Colors.WindowBorder))
     end
 
     table.insert(tabPanels, panel)
@@ -2245,7 +2200,7 @@ scaleLabel:SetPoint("TOPLEFT", settingsPanel, "TOPLEFT", 20, -20)
 scaleLabel:SetText("UI Scale:")
 scaleLabel:SetFont(Theme.Font, Theme.Sizes.Body)
 
-local scaleValueText = settingsPanel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+local scaleValueText = settingsPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 scaleValueText:SetPoint("LEFT", scaleLabel, "RIGHT", 10, 0)
 scaleValueText:SetText("1.00")  -- Default value, will be updated by InitializeScale
 scaleValueText:SetFont(Theme.Font, Theme.Sizes.Body)
@@ -2267,7 +2222,7 @@ scaleSlider:SetBackdrop({
     bgFile = Theme.Textures.White,
     edgeFile = Theme.Textures.White,
     tile = false,
-    edgeSize = 2,
+    edgeSize = Theme.BorderSize,
     insets = { left = 0, right = 0, top = 0, bottom = 0 }
 })
 scaleSlider:SetBackdropColor(unpack(Theme.Colors.InputFill))
@@ -2287,44 +2242,18 @@ scaleSlider:SetScript("OnValueChanged", function(self, value)
 end)
 
 -- Scale info text
-local scaleInfo = settingsPanel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+local scaleInfo = settingsPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 scaleInfo:SetPoint("TOP", scaleSlider, "BOTTOM", 0, -10)
 scaleInfo:SetWidth(260)
 scaleInfo:SetJustifyH("CENTER")
 scaleInfo:SetText(Theme.MarkupText("@{Muted}@Adjust the size of the main window\n(0.5 = 50%, 1.0 = 100%, 1.5 = 150%)\n\n@{Gold}@Tip:|r Use 0.5, 0.75, 1.0, or 1.25 for best quality|r"))
-scaleInfo:SetFont(Theme.Font, Theme.Sizes.Tiny)
+scaleInfo:SetFont(Theme.Font, Theme.Sizes.Small)
 
 -- Reset button
-local resetButton = CreateFrame("Button", nil, settingsPanel, "BackdropTemplate")
-resetButton:SetSize(120, 30)
+local resetButton = CreateModernButton(settingsPanel, "Reset to Default", Theme.Actions.Neutral, 140, 30)
 resetButton:SetPoint("BOTTOM", settingsPanel, "BOTTOM", 0, 20)
-resetButton:SetBackdrop({
-    bgFile = Theme.Textures.White,
-    edgeFile = Theme.Textures.White,
-    tile = false,
-    edgeSize = 2,
-    insets = { left = 0, right = 0, top = 0, bottom = 0 }
-})
-resetButton:SetBackdropColor(unpack(Theme.Colors.ResetFill))
-resetButton:SetBackdropBorderColor(unpack(Theme.Colors.ResetBorder))
-
-local resetButtonText = resetButton:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-resetButtonText:SetPoint("CENTER")
-resetButtonText:SetText("Reset to Default")
-resetButtonText:SetFont(Theme.Font, Theme.Sizes.Label, "OUTLINE")
-
 resetButton:SetScript("OnClick", function()
     scaleSlider:SetValue(1.0)
-end)
-
-resetButton:SetScript("OnEnter", function(self)
-    self:SetBackdropColor(unpack(Theme.Colors.ResetHoverFill))
-    self:SetBackdropBorderColor(unpack(Theme.Colors.ResetHoverBorder))
-end)
-
-resetButton:SetScript("OnLeave", function(self)
-    self:SetBackdropColor(unpack(Theme.Colors.ResetFill))
-    self:SetBackdropBorderColor(unpack(Theme.Colors.ResetBorder))
 end)
 
 -- ========== HELP TAB CONTENT ==========
@@ -2333,7 +2262,7 @@ local helpPanel = tabPanels[2]
 local helpTitle = helpPanel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 helpTitle:SetPoint("TOP", helpPanel, "TOP", 0, -15)
 helpTitle:SetText("How to Use RPReagentAgent")
-helpTitle:SetFont(Theme.Font, Theme.Sizes.Button, "OUTLINE")
+helpTitle:SetFont(Theme.Font, Theme.Sizes.Subheading)
 helpTitle:SetTextColor(unpack(Theme.Colors.AccentText))
 
 -- Create scroll frame for help content (custom scrollbar like main window)
@@ -2355,7 +2284,7 @@ helpScrollUpButton:SetPoint("TOPRIGHT", helpPanel, "TOPRIGHT", -12, -52)
 helpScrollUpButton:SetBackdrop({
     bgFile = Theme.Textures.White,
     edgeFile = Theme.Textures.White,
-    edgeSize = 2,
+    edgeSize = Theme.BorderSize,
 })
 helpScrollUpButton:SetBackdropColor(unpack(Theme.Colors.SmallButtonFill))
 helpScrollUpButton:SetBackdropBorderColor(unpack(Theme.Colors.ControlBorder))
@@ -2372,7 +2301,7 @@ helpScrollDownButton:SetPoint("BOTTOMRIGHT", helpPanel, "BOTTOMRIGHT", -12, 22)
 helpScrollDownButton:SetBackdrop({
     bgFile = Theme.Textures.White,
     edgeFile = Theme.Textures.White,
-    edgeSize = 2,
+    edgeSize = Theme.BorderSize,
 })
 helpScrollDownButton:SetBackdropColor(unpack(Theme.Colors.SmallButtonFill))
 helpScrollDownButton:SetBackdropBorderColor(unpack(Theme.Colors.ControlBorder))
@@ -2389,7 +2318,7 @@ helpScrollBar:SetWidth(16)
 helpScrollBar:SetBackdrop({
     bgFile = Theme.Textures.White,
     edgeFile = Theme.Textures.White,
-    edgeSize = 2,
+    edgeSize = Theme.BorderSize,
 })
 helpScrollBar:SetBackdropColor(unpack(Theme.Colors.ScrollTrackFill))
 helpScrollBar:SetBackdropBorderColor(unpack(Theme.Colors.ControlBorder))
@@ -2457,7 +2386,7 @@ helpPanel:SetScript("OnMouseWheel", function(self, delta)
     helpScrollBar:SetValue(math.max(0, math.min(maxVal, current - delta * 20)))
 end)
 
-local helpText = helpScrollChild:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+local helpText = helpScrollChild:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 helpText:SetPoint("TOPLEFT", helpScrollChild, "TOPLEFT", 10, -10)
 helpText:SetPoint("TOPRIGHT", helpScrollChild, "TOPRIGHT", -10, -10)
 helpText:SetWidth(370)
@@ -2513,7 +2442,7 @@ local aboutPanel = tabPanels[3]
 local aboutTitle = aboutPanel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 aboutTitle:SetPoint("TOP", aboutPanel, "TOP", 0, -15)
 aboutTitle:SetText("About RPReagentAgent")
-aboutTitle:SetFont(Theme.Font, Theme.Sizes.Button, "OUTLINE")
+aboutTitle:SetFont(Theme.Font, Theme.Sizes.Subheading)
 aboutTitle:SetTextColor(unpack(Theme.Colors.AccentText))
 
 -- Create scroll frame for about content (custom scrollbar like main window)
@@ -2535,7 +2464,7 @@ aboutScrollUpButton:SetPoint("TOPRIGHT", aboutPanel, "TOPRIGHT", -12, -52)
 aboutScrollUpButton:SetBackdrop({
     bgFile = Theme.Textures.White,
     edgeFile = Theme.Textures.White,
-    edgeSize = 2,
+    edgeSize = Theme.BorderSize,
 })
 aboutScrollUpButton:SetBackdropColor(unpack(Theme.Colors.SmallButtonFill))
 aboutScrollUpButton:SetBackdropBorderColor(unpack(Theme.Colors.ControlBorder))
@@ -2552,7 +2481,7 @@ aboutScrollDownButton:SetPoint("BOTTOMRIGHT", aboutPanel, "BOTTOMRIGHT", -12, 22
 aboutScrollDownButton:SetBackdrop({
     bgFile = Theme.Textures.White,
     edgeFile = Theme.Textures.White,
-    edgeSize = 2,
+    edgeSize = Theme.BorderSize,
 })
 aboutScrollDownButton:SetBackdropColor(unpack(Theme.Colors.SmallButtonFill))
 aboutScrollDownButton:SetBackdropBorderColor(unpack(Theme.Colors.ControlBorder))
@@ -2569,7 +2498,7 @@ aboutScrollBar:SetWidth(16)
 aboutScrollBar:SetBackdrop({
     bgFile = Theme.Textures.White,
     edgeFile = Theme.Textures.White,
-    edgeSize = 2,
+    edgeSize = Theme.BorderSize,
 })
 aboutScrollBar:SetBackdropColor(unpack(Theme.Colors.ScrollTrackFill))
 aboutScrollBar:SetBackdropBorderColor(unpack(Theme.Colors.ControlBorder))
@@ -2637,7 +2566,7 @@ aboutPanel:SetScript("OnMouseWheel", function(self, delta)
     aboutScrollBar:SetValue(math.max(0, math.min(maxVal, current - delta * 20)))
 end)
 
-local aboutText = aboutScrollChild:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+local aboutText = aboutScrollChild:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 aboutText:SetPoint("TOPLEFT", aboutScrollChild, "TOPLEFT", 10, -10)
 aboutText:SetPoint("TOPRIGHT", aboutScrollChild, "TOPRIGHT", -10, -10)
 aboutText:SetWidth(370)

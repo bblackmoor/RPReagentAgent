@@ -1,5 +1,13 @@
 # RP Reagent Agent Changelog
 
+## 0.1.8 — 2026-12-26
+
+- Update `README.md`.
+- Update `RPReagentAgent/ui/GUI.lua`.
+- Update `RPReagentAgent/ui/Theme.lua`.
+- Update `RPReagentAgent/ui/Widgets.lua`.
+- Update `tests/layers_test.lua`.
+
 ## 0.1.7 — 2026-12-26
 
 - Update `README.md`.

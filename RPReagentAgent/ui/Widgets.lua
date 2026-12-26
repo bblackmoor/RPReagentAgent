@@ -9,24 +9,18 @@ function Widgets.CreateTab(parent, text, position, onClick, isActive)
     -- Start at center minus half total width, then add position offset
     local startOffset = -160 -- Half of 320px
     tab:SetPoint("TOP", parent, "TOP", startOffset + (position * 110) + 50, -50)
-    tab:SetBackdrop({
-        bgFile = Theme.Textures.White,
-        edgeFile = Theme.Textures.White,
-        tile = false,
-        edgeSize = 2,
-        insets = { left = 0, right = 0, top = 0, bottom = 0 }
-    })
+    tab:SetBackdrop(Theme.FlatBackdrop)
 
     local tabText = tab:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     tabText:SetPoint("CENTER")
     tabText:SetText(text)
-    tabText:SetFont(Theme.Font, Theme.Sizes.Body, "OUTLINE")
+    tabText:SetFont(Theme.Font, Theme.Sizes.Body)
 
     tab.UpdateAppearance = function(self, isActive)
         if isActive then
             self:SetBackdropColor(unpack(Theme.Colors.ActiveTabFill))
             self:SetBackdropBorderColor(unpack(Theme.Colors.ActiveTabBorder))
-            tabText:SetTextColor(unpack(Theme.Colors.Text))
+            tabText:SetTextColor(unpack(Theme.Colors.ActiveTabText))
         else
             self:SetBackdropColor(unpack(Theme.Colors.InactiveTabFill))
             self:SetBackdropBorderColor(unpack(Theme.Colors.InactiveTabBorder))
@@ -47,12 +41,64 @@ function Widgets.CreateTab(parent, text, position, onClick, isActive)
     return tab
 end
 
+-- A binary preference, with the entire row (including its label) clickable.
+-- SetChecked updates the visual state without dispatching a user action.
+function Widgets.CreateToggle(parent, text, checked, onChange)
+    local toggle = CreateFrame("Button", nil, parent)
+    toggle:SetSize(320, 24)
+    toggle:RegisterForClicks("LeftButtonUp")
+
+    local style = Theme.Toggle
+    local track = CreateFrame("Frame", nil, toggle, "BackdropTemplate")
+    track:SetSize(style.Width, style.Height)
+    track:SetPoint("LEFT", toggle, "LEFT", 0, 0)
+    track:SetBackdrop(Theme.FlatBackdrop)
+    track:SetBackdropBorderColor(unpack(Theme.Colors.ControlBorder))
+    track:EnableMouse(false)
+
+    local thumb = track:CreateTexture(nil, "OVERLAY")
+    thumb:SetTexture(Theme.Textures.White)
+    thumb:SetSize(style.ThumbSize, style.ThumbSize)
+
+    local label = toggle:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    label:SetPoint("LEFT", track, "RIGHT", 8, 0)
+    label:SetText(text)
+    label:SetFont(Theme.Font, Theme.Sizes.Label)
+
+    function toggle:GetChecked()
+        return self.checked
+    end
+
+    function toggle:SetChecked(value)
+        self.checked = not not value
+        local side = self.checked and "RIGHT" or "LEFT"
+        track:SetBackdropColor(unpack(self.checked and style.OnFill or style.OffFill))
+        thumb:SetVertexColor(unpack(self.checked and style.OnThumb or style.OffThumb))
+        thumb:ClearAllPoints()
+        thumb:SetPoint(side, track, side, self.checked and -style.Padding or style.Padding, 0)
+    end
+
+    toggle:SetScript("OnClick", function(self)
+        self:SetChecked(not self:GetChecked())
+        onChange(self:GetChecked())
+    end)
+    toggle:SetScript("OnEnter", function()
+        track:SetBackdropBorderColor(unpack(Theme.Colors.ControlHoverBorder))
+    end)
+    toggle:SetScript("OnLeave", function()
+        track:SetBackdropBorderColor(unpack(Theme.Colors.ControlBorder))
+    end)
+
+    toggle:SetChecked(checked)
+    return toggle
+end
+
 -- Modern dropdown creator
 function Widgets.CreateModernDropdown(parent, label, options, defaultValue, onSelect)
     local container = CreateFrame("Frame", nil, parent)
     container:SetSize(320, 60)
 
-    local labelText = container:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    local labelText = container:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     labelText:SetPoint("TOP", container, "TOP", 0, 0)
     labelText:SetText(label)
     labelText:SetFont(Theme.Font, Theme.Sizes.Body)
@@ -60,37 +106,25 @@ function Widgets.CreateModernDropdown(parent, label, options, defaultValue, onSe
     local dropdown = CreateFrame("Button", nil, container, "BackdropTemplate")
     dropdown:SetSize(320, 35)
     dropdown:SetPoint("TOP", labelText, "BOTTOM", 0, -5)
-    dropdown:SetBackdrop({
-        bgFile = Theme.Textures.White,
-        edgeFile = Theme.Textures.White,
-        tile = false,
-        edgeSize = 2,
-        insets = { left = 0, right = 0, top = 0, bottom = 0 }
-    })
+    dropdown:SetBackdrop(Theme.FlatBackdrop)
     dropdown:SetBackdropColor(unpack(Theme.Colors.InputFill))
     dropdown:SetBackdropBorderColor(unpack(Theme.Colors.ControlBorder))
 
-    local selectedText = dropdown:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    local selectedText = dropdown:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     selectedText:SetPoint("LEFT", dropdown, "LEFT", 10, 0)
     selectedText:SetText(defaultValue)
     selectedText:SetFont(Theme.Font, Theme.Sizes.Body)
 
     local arrow = dropdown:CreateTexture(nil, "OVERLAY")
-    arrow:SetSize(24, 24)
+    arrow:SetSize(16, 16)
     arrow:SetPoint("RIGHT", dropdown, "RIGHT", -10, 0)
-    arrow:SetTexture(Theme.Textures.ScrollDown)
+    arrow:SetTexture(Theme.Textures.DropdownArrow)
 
     local menu = CreateFrame("Frame", nil, dropdown, "BackdropTemplate")
     local menuHeight = math.min(200, #options * 25 + 10)
     menu:SetSize(320, menuHeight)
     menu:SetPoint("TOP", dropdown, "BOTTOM", 0, -2)
-    menu:SetBackdrop({
-        bgFile = Theme.Textures.White,
-        edgeFile = Theme.Textures.White,
-        tile = false,
-        edgeSize = 2,
-        insets = { left = 0, right = 0, top = 0, bottom = 0 }
-    })
+    menu:SetBackdrop(Theme.FlatBackdrop)
     menu:SetBackdropColor(unpack(Theme.Colors.WindowFill))
     menu:SetBackdropBorderColor(unpack(Theme.Colors.ControlBorder))
     menu:SetFrameStrata("DIALOG")
@@ -116,7 +150,7 @@ function Widgets.CreateModernDropdown(parent, label, options, defaultValue, onSe
             bgFile = Theme.Textures.White,
             edgeFile = Theme.Textures.White,
             tile = false,
-            edgeSize = 2,
+            edgeSize = Theme.BorderSize,
             insets = { left = 0, right = 0, top = 0, bottom = 0 }
         })
         scrollBar:SetBackdropColor(unpack(Theme.Colors.ScrollTrackFill))
@@ -165,7 +199,7 @@ function Widgets.CreateModernDropdown(parent, label, options, defaultValue, onSe
         })
         btn:SetBackdropColor(unpack(Theme.Colors.Transparent))
 
-        local btnText = btn:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        local btnText = btn:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
         btnText:SetPoint("LEFT", btn, "LEFT", 10, 0)
         btnText:SetText(option.text)
         btnText:SetFont(Theme.Font, Theme.Sizes.Label)
@@ -192,9 +226,11 @@ function Widgets.CreateModernDropdown(parent, label, options, defaultValue, onSe
     end)
 
     dropdown:SetScript("OnEnter", function(self)
+        self:SetBackdropColor(unpack(Theme.Colors.SmallButtonHoverFill))
         self:SetBackdropBorderColor(unpack(Theme.Colors.ControlHoverBorder))
     end)
     dropdown:SetScript("OnLeave", function(self)
+        self:SetBackdropColor(unpack(Theme.Colors.InputFill))
         self:SetBackdropBorderColor(unpack(Theme.Colors.ControlBorder))
     end)
 
@@ -208,28 +244,23 @@ end
 function Widgets.CreateModernButton(parent, text, color, width, height)
     local btn = CreateFrame("Button", nil, parent, "BackdropTemplate")
     btn:SetSize(width or 320, height or 45)
-    btn:SetBackdrop({
-        bgFile = Theme.Textures.White,
-        edgeFile = Theme.Textures.White,
-        tile = false,
-        edgeSize = 2,
-        insets = { left = 0, right = 0, top = 0, bottom = 0 }
-    })
-    btn:SetBackdropColor(color.r, color.g, color.b, 0.3)
-    btn:SetBackdropBorderColor(color.r, color.g, color.b, 0.8)
+    btn:SetBackdrop(Theme.FlatBackdrop)
+    btn:SetBackdropColor(unpack(Theme.Colors.SmallButtonFill))
+    btn:SetBackdropBorderColor(unpack(Theme.Colors.SmallButtonBorder))
 
-    local btnText = btn:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    local btnText = btn:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     btnText:SetPoint("CENTER")
     btnText:SetText(text)
-    btnText:SetFont(Theme.Font, Theme.Sizes.Button, "OUTLINE")
+    btnText:SetFont(Theme.Font, Theme.Sizes.Button)
+    btnText:SetTextColor(color.r, color.g, color.b)
 
     btn:SetScript("OnEnter", function(self)
-        self:SetBackdropColor(color.r, color.g, color.b, 0.5)
-        self:SetBackdropBorderColor(color.r + 0.2, color.g + 0.2, color.b + 0.2, 1)
+        self:SetBackdropColor(unpack(Theme.Colors.SmallButtonHoverFill))
+        self:SetBackdropBorderColor(unpack(Theme.Colors.ControlHoverBorder))
     end)
     btn:SetScript("OnLeave", function(self)
-        self:SetBackdropColor(color.r, color.g, color.b, 0.3)
-        self:SetBackdropBorderColor(color.r, color.g, color.b, 0.8)
+        self:SetBackdropColor(unpack(Theme.Colors.SmallButtonFill))
+        self:SetBackdropBorderColor(unpack(Theme.Colors.SmallButtonBorder))
     end)
 
     return btn
@@ -238,17 +269,11 @@ end
 function Widgets.CreateSmallButton(parent, text, width)
     local btn = CreateFrame("Button", nil, parent, "BackdropTemplate")
     btn:SetSize(width, 30)
-    btn:SetBackdrop({
-        bgFile = Theme.Textures.White,
-        edgeFile = Theme.Textures.White,
-        tile = false,
-        edgeSize = 2,
-        insets = { left = 0, right = 0, top = 0, bottom = 0 }
-    })
+    btn:SetBackdrop(Theme.FlatBackdrop)
     btn:SetBackdropColor(unpack(Theme.Colors.SmallButtonFill))
     btn:SetBackdropBorderColor(unpack(Theme.Colors.SmallButtonBorder))
 
-    local btnText = btn:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    local btnText = btn:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     btnText:SetPoint("CENTER")
     btnText:SetText(text)
     btnText:SetFont(Theme.Font, Theme.Sizes.Small)
