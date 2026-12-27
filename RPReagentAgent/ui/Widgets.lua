@@ -289,6 +289,7 @@ function Widgets.CreateSmallButton(parent, text, width)
         self:SetBackdropColor(unpack(Theme.Colors.SmallButtonFill))
     end)
 
+    function btn:SetCaption(value) btnText:SetText(value) end
     return btn
 end
 

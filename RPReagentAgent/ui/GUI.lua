@@ -76,8 +76,8 @@ recipesContainer:Hide()
 
 -- Create a separate container for the toon dropdown that we can clear
 local toonDropdownContainer = CreateFrame("Frame", nil, recipesContainer)
-toonDropdownContainer:SetPoint("TOP", recipesContainer, "TOP", 0, 0)
-toonDropdownContainer:SetSize(320, 80)
+toonDropdownContainer:SetPoint("TOPLEFT", recipesContainer, "TOPLEFT", 12, -10)
+toonDropdownContainer:SetSize(182, 60)
 
 local trackerContainer = CreateFrame("Frame", nil, mainFrame)
 trackerContainer:SetPoint("TOPLEFT", mainFrame, "TOPLEFT", 10, -90)
@@ -140,7 +140,7 @@ recipesTab = CreateTab(mainFrame, "Recipes", 1, function()
     -- Recreate toon dropdown with latest character list
     local currentToon = UnitName("player") .. "-" .. GetRealmName()
     local toonsList = GetAllToonsWithProfessions()
-    RPReagentAgentGUI.toonDropdown = CreateModernDropdown(toonDropdownContainer, "Select a Toon:", toonsList, currentToon, function(value)
+    RPReagentAgentGUI.toonDropdown = CreateModernDropdown(toonDropdownContainer, "Character:", toonsList, currentToon, function(value)
         selectedToon = value
         RPReagentAgentGUI.selectedToon = value  -- Update global reference
 
@@ -163,8 +163,8 @@ recipesTab = CreateTab(mainFrame, "Recipes", 1, function()
             end
             RPReagentAgentGUI.PopulateRecipeList(nil)
         end
-    end)
-    RPReagentAgentGUI.toonDropdown:SetPoint("TOP", toonDropdownContainer, "TOP", 0, -10)
+    end, 182)
+    RPReagentAgentGUI.toonDropdown:SetPoint("TOP", toonDropdownContainer, "TOP", 0, 0)
 end)
 
 trackerTab = CreateTab(mainFrame, "Inventory", 2, function()
@@ -347,7 +347,7 @@ RPReagentAgentGUI.selectedToon = selectedToon
 -- Toon selector dropdown
 local currentToon = UnitName("player") .. "-" .. GetRealmName()
 local toonsList = GetAllToonsWithProfessions()
-RPReagentAgentGUI.toonDropdown = CreateModernDropdown(toonDropdownContainer, "Select a Toon:", toonsList, currentToon, function(value)
+RPReagentAgentGUI.toonDropdown = CreateModernDropdown(toonDropdownContainer, "Character:", toonsList, currentToon, function(value)
     selectedToon = value
     RPReagentAgentGUI.selectedToon = value  -- Update global reference
 
@@ -373,8 +373,8 @@ RPReagentAgentGUI.toonDropdown = CreateModernDropdown(toonDropdownContainer, "Se
         print("|cFFFFFF00RPReagentAgent:|r " .. value .. " has no scanned professions.")
         RPReagentAgentGUI.PopulateRecipeList(nil)
     end
-end)
-RPReagentAgentGUI.toonDropdown:SetPoint("TOP", toonDropdownContainer, "TOP", 0, -10)
+end, 182)
+RPReagentAgentGUI.toonDropdown:SetPoint("TOP", toonDropdownContainer, "TOP", 0, 0)
 
 local professionRecipesDropdown = CreateModernDropdown(recipesContainer, "Profession:", professionRecipesOptions, "Select Profession", function(value)
     selectedProfessionRecipes = value
@@ -400,8 +400,8 @@ local professionRecipesDropdown = CreateModernDropdown(recipesContainer, "Profes
         print("|cFFFFFF00RPReagentAgent:|r No cached recipes for " .. RPReagentAgentGUI.selectedToon .. " - " .. value .. ".")
         RPReagentAgentGUI.PopulateRecipeList(nil)
     end
-end)
-professionRecipesDropdown:SetPoint("TOP", toonDropdownContainer, "BOTTOM", 0, 0)
+end, 182)
+professionRecipesDropdown:SetPoint("LEFT", toonDropdownContainer, "RIGHT", 10, 0)
 
 -- Temporary stub - will be replaced with full implementation later
 RPReagentAgentGUI.PopulateRecipeList = function() end
@@ -429,56 +429,47 @@ function RPReagentAgentGUI.LoadAllProfessions(professionData)
     -- Keep dropdown on "Select Profession" by default
 end
 
--- Filter checkboxes
-local showLearnedCheckbox = CreateFrame("CheckButton", nil, recipesContainer, "UICheckButtonTemplate")
-showLearnedCheckbox:SetSize(24, 24)
-showLearnedCheckbox:SetPoint("TOPLEFT", professionRecipesDropdown, "BOTTOMLEFT", 0, -10)
-showLearnedCheckbox:SetChecked(true)
-
-local showLearnedLabel = recipesContainer:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-showLearnedLabel:SetPoint("LEFT", showLearnedCheckbox, "RIGHT", 5, 0)
-showLearnedLabel:SetText("Learned Recipes")
-showLearnedLabel:SetFont(Theme.Font, Theme.Sizes.Body)
-
-local showUnlearnedCheckbox = CreateFrame("CheckButton", nil, recipesContainer, "UICheckButtonTemplate")
-showUnlearnedCheckbox:SetSize(24, 24)
-showUnlearnedCheckbox:SetPoint("TOPLEFT", showLearnedCheckbox, "BOTTOMLEFT", 0, -5)
-showUnlearnedCheckbox:SetChecked(true)
-
-local showUnlearnedLabel = recipesContainer:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-showUnlearnedLabel:SetPoint("LEFT", showUnlearnedCheckbox, "RIGHT", 5, 0)
-showUnlearnedLabel:SetText("Unlearned Recipes")
-showUnlearnedLabel:SetFont(Theme.Font, Theme.Sizes.Body)
-
-local showCollectedCheckbox = CreateFrame("CheckButton", nil, recipesContainer, "UICheckButtonTemplate")
-showCollectedCheckbox:SetSize(24, 24)
-showCollectedCheckbox:SetPoint("TOPLEFT", showLearnedCheckbox, "TOPRIGHT", 150, 0)
-showCollectedCheckbox:SetChecked(true)
-
-local showCollectedLabel = recipesContainer:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-showCollectedLabel:SetPoint("LEFT", showCollectedCheckbox, "RIGHT", 5, 0)
-showCollectedLabel:SetText("Collected")
-showCollectedLabel:SetFont(Theme.Font, Theme.Sizes.Body)
-
-local showNotCollectedCheckbox = CreateFrame("CheckButton", nil, recipesContainer, "UICheckButtonTemplate")
-showNotCollectedCheckbox:SetSize(24, 24)
-showNotCollectedCheckbox:SetPoint("TOPLEFT", showCollectedCheckbox, "BOTTOMLEFT", 0, -5)
-showNotCollectedCheckbox:SetChecked(true)
-
-local showNotCollectedLabel = recipesContainer:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-showNotCollectedLabel:SetPoint("LEFT", showNotCollectedCheckbox, "RIGHT", 5, 0)
-showNotCollectedLabel:SetText("Not Collected")
-showNotCollectedLabel:SetFont(Theme.Font, Theme.Sizes.Body)
-
+-- Compact recipe status menu; the four independent filters retain their semantics.
+local statusLabel = recipesContainer:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+statusLabel:SetPoint("TOP", professionRecipesDropdown, "BOTTOM", 0, -8)
+statusLabel:SetFont(Theme.Font, Theme.Sizes.Body)
+statusLabel:SetText("Recipe status:")
+local statusButton = CreateSmallButton(recipesContainer, "All recipes", 182)
+statusButton:SetPoint("TOP", statusLabel, "BOTTOM", 0, -5)
+local statusMenu = CreateFrame("Frame", nil, recipesContainer, "BackdropTemplate")
+statusMenu:SetSize(182, 112)
+statusMenu:SetPoint("TOP", statusButton, "BOTTOM", 0, -2)
+statusMenu:SetBackdrop(Theme.FlatBackdrop)
+statusMenu:SetBackdropColor(unpack(Theme.Colors.WindowFill))
+statusMenu:SetBackdropBorderColor(unpack(Theme.Colors.ControlBorder))
+statusMenu:SetFrameStrata("DIALOG")
+statusMenu:Hide()
+local function StatusCheck(label, index)
+    local check = CreateFrame("CheckButton", nil, statusMenu, "UICheckButtonTemplate")
+    check:SetSize(24, 24)
+    check:SetPoint("TOPLEFT", statusMenu, "TOPLEFT", 5, -4 - (index-1)*26)
+    check:SetChecked(true)
+    local text = statusMenu:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    text:SetPoint("LEFT", check, "RIGHT", 4, 0)
+    text:SetFont(Theme.Font, Theme.Sizes.Label)
+    text:SetText(label)
+    return check
+end
+local showLearnedCheckbox = StatusCheck("Learned", 1)
+local showUnlearnedCheckbox = StatusCheck("Unlearned", 2)
+local showCollectedCheckbox = StatusCheck("Collected", 3)
+local showNotCollectedCheckbox = StatusCheck("Not collected", 4)
 local showSelectedOnlyCheckbox = CreateFrame("CheckButton", nil, recipesContainer, "UICheckButtonTemplate")
 showSelectedOnlyCheckbox:SetSize(24, 24)
-showSelectedOnlyCheckbox:SetPoint("TOPLEFT", showUnlearnedCheckbox, "BOTTOMLEFT", 0, -5)
 showSelectedOnlyCheckbox:SetChecked(false)
-
 local showSelectedOnlyLabel = recipesContainer:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-showSelectedOnlyLabel:SetPoint("LEFT", showSelectedOnlyCheckbox, "RIGHT", 5, 0)
-showSelectedOnlyLabel:SetText("Selected Only")
-showSelectedOnlyLabel:SetFont(Theme.Font, Theme.Sizes.Body)
+showSelectedOnlyLabel:SetPoint("LEFT", showSelectedOnlyCheckbox, "RIGHT", 4, 0)
+showSelectedOnlyLabel:SetText("Selected only")
+showSelectedOnlyLabel:SetFont(Theme.Font, Theme.Sizes.Label)
+statusButton:SetScript("OnClick", function()
+    if statusMenu:IsShown() then statusMenu:Hide() else statusMenu:Show() end
+end)
+recipesContainer:HookScript("OnHide", function() statusMenu:Hide() end)
 
 -- Forward declare UpdateRecipeList (will be defined later)
 local UpdateRecipeList
@@ -500,8 +491,8 @@ recipeExpansionDropdown = CreateModernDropdown(recipesContainer, "Expansion:", r
     end
     RPReagentAgentTrackerDB.recipeSettings[characterName].selectedExpansion = value  -- Save to account-wide SavedVariables per character
     UpdateRecipeList()
-end)
-recipeExpansionDropdown:SetPoint("TOPLEFT", showUnlearnedCheckbox, "BOTTOMLEFT", 0, -30)
+end, 182)
+recipeExpansionDropdown:SetPoint("TOPLEFT", toonDropdownContainer, "BOTTOMLEFT", 0, -8)
 
 -- Update dropdown text if expansion was already loaded (e.g., on first show)
 if expansionLoaded and recipeExpansionDropdown.selectedText then
@@ -510,14 +501,9 @@ if expansionLoaded and recipeExpansionDropdown.selectedText then
 end
 
 -- Search box
-local searchBoxLabel = recipesContainer:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-searchBoxLabel:SetPoint("TOPLEFT", recipeExpansionDropdown, "BOTTOMLEFT", 5, -10)
-searchBoxLabel:SetText("Search:")
-searchBoxLabel:SetFont(Theme.Font, Theme.Sizes.Label)
-
 local searchBox = CreateFrame("EditBox", nil, recipesContainer, "BackdropTemplate")
-searchBox:SetSize(300, 30)
-searchBox:SetPoint("TOPLEFT", searchBoxLabel, "BOTTOMLEFT", 0, -5)
+searchBox:SetSize(374, 30)
+searchBox:SetPoint("TOPLEFT", recipeExpansionDropdown, "BOTTOMLEFT", 0, -8)
 searchBox:SetAutoFocus(false)
 searchBox:SetFontObject("GameFontHighlight")
 searchBox:SetBackdrop(Theme.FlatBackdrop)
@@ -550,20 +536,44 @@ searchBox:SetScript("OnEscapePressed", function(self)
     self:ClearFocus()
 end)
 
--- Selection buttons
-local selectAllLearnedBtn = CreateSmallButton(recipesContainer, "Select All Learned", 110)
-selectAllLearnedBtn:SetPoint("TOPLEFT", searchBox, "BOTTOMLEFT", 0, -10)
+-- Bulk selection menu
+local selectionButton = CreateSmallButton(recipesContainer, "Selection", 120)
+selectionButton:SetPoint("TOPLEFT", searchBox, "BOTTOMLEFT", 0, -6)
+showSelectedOnlyCheckbox:SetPoint("LEFT", selectionButton, "RIGHT", 16, 0)
+local selectionMenu = CreateFrame("Frame", nil, recipesContainer, "BackdropTemplate")
+selectionMenu:SetSize(182, 108)
+selectionMenu:SetPoint("TOPLEFT", selectionButton, "BOTTOMLEFT", 0, -2)
+selectionMenu:SetBackdrop(Theme.FlatBackdrop)
+selectionMenu:SetBackdropColor(unpack(Theme.Colors.WindowFill))
+selectionMenu:SetBackdropBorderColor(unpack(Theme.Colors.ControlBorder))
+selectionMenu:SetFrameStrata("DIALOG")
+selectionMenu:Hide()
+selectionButton:SetScript("OnClick", function()
+    statusMenu:Hide()
+    if selectionMenu:IsShown() then selectionMenu:Hide() else selectionMenu:Show() end
+end)
+statusButton:HookScript("OnClick", function() selectionMenu:Hide() end)
+recipesContainer:HookScript("OnHide", function() selectionMenu:Hide() end)
+local selectAllLearnedBtn = CreateSmallButton(selectionMenu, "Select all learned", 172)
+selectAllLearnedBtn:SetPoint("TOP", selectionMenu, "TOP", 0, -4)
+local selectAllUnlearnedBtn = CreateSmallButton(selectionMenu, "Select all unlearned", 172)
+selectAllUnlearnedBtn:SetPoint("TOP", selectAllLearnedBtn, "BOTTOM", 0, -4)
+local deselectAllBtn = CreateSmallButton(selectionMenu, "Deselect all", 172)
+deselectAllBtn:SetPoint("TOP", selectAllUnlearnedBtn, "BOTTOM", 0, -4)
 
-local selectAllUnlearnedBtn = CreateSmallButton(recipesContainer, "Select All Unlearned", 120)
-selectAllUnlearnedBtn:SetPoint("LEFT", selectAllLearnedBtn, "RIGHT", 5, 0)
-
-local deselectAllBtn = CreateSmallButton(recipesContainer, "Deselect All", 90)
-deselectAllBtn:SetPoint("LEFT", selectAllUnlearnedBtn, "RIGHT", 5, 0)
+local recipeColumnLabel = recipesContainer:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+recipeColumnLabel:SetPoint("TOPLEFT", selectionButton, "BOTTOMLEFT", 5, -7)
+recipeColumnLabel:SetFont(Theme.Font, Theme.Sizes.Small)
+recipeColumnLabel:SetText("Recipe")
+local quantityColumnLabel = recipesContainer:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+quantityColumnLabel:SetPoint("TOP", recipeColumnLabel, "TOP", 310, 0)
+quantityColumnLabel:SetFont(Theme.Font, Theme.Sizes.Small)
+quantityColumnLabel:SetText("Qty")
 
 -- Create border frame first (outside, no clipping)
 local borderFrame = CreateFrame("Frame", nil, recipesContainer, "BackdropTemplate")
-borderFrame:SetPoint("TOPLEFT", selectAllLearnedBtn, "BOTTOMLEFT", 0, -10)
-borderFrame:SetPoint("BOTTOMRIGHT", recipesContainer, "BOTTOMRIGHT", -30, 120)
+borderFrame:SetPoint("TOPLEFT", recipeColumnLabel, "BOTTOMLEFT", -5, -5)
+borderFrame:SetPoint("BOTTOMRIGHT", recipesContainer, "BOTTOMRIGHT", -14, 112)
 borderFrame:SetBackdrop({
     bgFile = nil,
     edgeFile = Theme.Textures.White,
@@ -725,11 +735,27 @@ scrollFrame:EnableMouseWheel(true)
 
 -- Recipe list container (will be populated dynamically)
 local recipeCheckboxes = {}
+local selectionSummary = recipesContainer:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+selectionSummary:SetPoint("BOTTOMLEFT", recipesContainer, "BOTTOMLEFT", 12, 88)
+selectionSummary:SetFont(Theme.Font, Theme.Sizes.Small)
+local function UpdateSelectionSummary()
+    local selected, quantity, visible = 0, 0, 0
+    for _, row in ipairs(recipeCheckboxes) do
+        if row.checkbox:GetChecked() then
+            selected = selected + 1
+            quantity = quantity + (tonumber(row.quantityBox:GetText()) or 1)
+            if row:IsShown() then visible = visible + 1 end
+        end
+    end
+    selectionSummary:SetText(selected .. " selected / " .. quantity .. " crafts" ..
+        (visible ~= selected and (" (" .. visible .. " visible)") or ""))
+end
+UpdateSelectionSummary()
 
 local function CreateRecipeCheckbox(index, recipeName, isLearned, expansion, recipeID, reagents, sourceInfo, isCollectible, isCollected)
     -- Create main recipe frame (like ItemLocker does)
     local recipeFrame = CreateFrame("Frame", nil, scrollChild)
-    recipeFrame:SetSize(300, 25)  -- Fixed width
+    recipeFrame:SetSize(334, 25)
     recipeFrame:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 10, -10 - ((index - 1) * 25))
     recipeFrame:EnableMouse(true)
     recipeFrame:SetFrameLevel(scrollChild:GetFrameLevel() + 1)  -- Lower frame level for recipe frames
@@ -748,7 +774,7 @@ local function CreateRecipeCheckbox(index, recipeName, isLearned, expansion, rec
     -- Quantity input box (right side)
     local quantityBox = CreateFrame("EditBox", nil, recipeFrame, "BackdropTemplate")
     quantityBox:SetSize(40, 20)
-    quantityBox:SetPoint("RIGHT", recipeFrame, "RIGHT", -20, 0)
+    quantityBox:SetPoint("RIGHT", recipeFrame, "RIGHT", -4, 0)
     quantityBox:SetBackdrop({
         bgFile = Theme.Textures.White,
         edgeFile = Theme.Textures.White,
@@ -776,6 +802,7 @@ local function CreateRecipeCheckbox(index, recipeName, isLearned, expansion, rec
         else
             RPReagentAgentDB.recipeQuantities[recipeID] = nil
         end
+        UpdateSelectionSummary()
     end)
 
     -- Label (shortened to make room for quantity box)
@@ -822,6 +849,7 @@ local function CreateRecipeCheckbox(index, recipeName, isLearned, expansion, rec
             else
                 RPReagentAgentDB.selectedRecipes[recipeID] = nil
             end
+            if showSelectedOnlyCheckbox:GetChecked() then UpdateRecipeList() else UpdateSelectionSummary() end
         end
     end)
 
@@ -961,15 +989,15 @@ local exactAmountsCheckbox = Widgets.CreateToggle(recipesContainer, "Withdraw ex
     RPReagentAgentDB.recipeSettings.exactAmounts, function(checked)
         RPReagentAgentDB.recipeSettings.exactAmounts = checked
     end)
-exactAmountsCheckbox:SetPoint("BOTTOMLEFT", scrollFrame, "BOTTOMLEFT", 0, -45)
+exactAmountsCheckbox:SetPoint("BOTTOMLEFT", recipesContainer, "BOTTOMLEFT", 12, 53)
 
 -- Withdraw button
 local withdrawRecipeButton = CreateModernButton(recipesContainer, "Withdraw Reagents", Theme.Actions.Withdraw, 160, 35)
-withdrawRecipeButton:SetPoint("BOTTOM", recipesContainer, "BOTTOM", -75, 15)
+withdrawRecipeButton:SetPoint("BOTTOMRIGHT", recipesContainer, "BOTTOMRIGHT", -14, 10)
 
 -- Check Reagents button
 local checkReagentsButton = CreateModernButton(recipesContainer, "Check Reagents", Theme.Actions.Check, 140, 35)
-checkReagentsButton:SetPoint("LEFT", withdrawRecipeButton, "RIGHT", 10, 0)
+checkReagentsButton:SetPoint("BOTTOMLEFT", recipesContainer, "BOTTOMLEFT", 12, 10)
 
 -- Add tooltip to Check Reagents button
 checkReagentsButton:SetScript("OnEnter", function(self)
@@ -1036,6 +1064,8 @@ selectAllLearnedBtn:SetScript("OnClick", function()
             RPReagentAgentDB.selectedRecipes[recipeFrame.recipeID] = true
         end
     end
+    selectionMenu:Hide()
+    UpdateRecipeList()
 end)
 
 selectAllUnlearnedBtn:SetScript("OnClick", function()
@@ -1049,6 +1079,8 @@ selectAllUnlearnedBtn:SetScript("OnClick", function()
             RPReagentAgentDB.selectedRecipes[recipeFrame.recipeID] = true
         end
     end
+    selectionMenu:Hide()
+    UpdateRecipeList()
 end)
 
 deselectAllBtn:SetScript("OnClick", function()
@@ -1068,11 +1100,18 @@ deselectAllBtn:SetScript("OnClick", function()
             end
         end
     end
+    selectionMenu:Hide()
+    UpdateRecipeList()
 end)
 
 -- Filter checkbox handlers
 UpdateRecipeList = function()
     preserveScrollPosition = true  -- Preserve scroll when filtering
+    local enabled = 0
+    for _, check in ipairs({showLearnedCheckbox, showUnlearnedCheckbox, showCollectedCheckbox, showNotCollectedCheckbox}) do
+        if check:GetChecked() then enabled = enabled + 1 end
+    end
+    statusButton:SetCaption(enabled == 4 and "All recipes" or (enabled .. " of 4 filters"))
 
     local filters = {
         showLearned = showLearnedCheckbox:GetChecked(),
@@ -1126,6 +1165,7 @@ UpdateRecipeList = function()
     -- Update scroll child height based on visible items (add extra padding at bottom)
     local scrollHeight = math.min(32767, math.max(1, visibleIndex * 25 + 20))
     scrollChild:SetHeight(scrollHeight)
+    UpdateSelectionSummary()
 
     -- Print recipe count to chat
     local expansionName = RPReagentAgent.ExpansionData[selectedRecipeExpansion].name
@@ -1167,6 +1207,7 @@ function RPReagentAgentGUI.PopulateRecipeList(recipes, professionName)
     end
     recipeCheckboxes = {}
 
+    UpdateSelectionSummary()
     -- Update cached professions if a profession name is provided
     if professionName and recipes and #recipes > 0 then
         cachedProfessions[professionName] = recipes
@@ -1176,6 +1217,7 @@ function RPReagentAgentGUI.PopulateRecipeList(recipes, professionName)
     -- Show/hide instructional message
     if not recipes or #recipes == 0 then
         noRecipesMessage:Show()
+        scrollChild:SetHeight(1)
         return
     else
         noRecipesMessage:Hide()
