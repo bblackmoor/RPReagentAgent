@@ -94,9 +94,10 @@ function Widgets.CreateToggle(parent, text, checked, onChange)
 end
 
 -- Modern dropdown creator
-function Widgets.CreateModernDropdown(parent, label, options, defaultValue, onSelect)
+function Widgets.CreateModernDropdown(parent, label, options, defaultValue, onSelect, width)
+    width = width or 320
     local container = CreateFrame("Frame", nil, parent)
-    container:SetSize(320, 60)
+    container:SetSize(width, 60)
 
     local labelText = container:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     labelText:SetPoint("TOP", container, "TOP", 0, 0)
@@ -104,7 +105,7 @@ function Widgets.CreateModernDropdown(parent, label, options, defaultValue, onSe
     labelText:SetFont(Theme.Font, Theme.Sizes.Body)
 
     local dropdown = CreateFrame("Button", nil, container, "BackdropTemplate")
-    dropdown:SetSize(320, 35)
+    dropdown:SetSize(width, 35)
     dropdown:SetPoint("TOP", labelText, "BOTTOM", 0, -5)
     dropdown:SetBackdrop(Theme.FlatBackdrop)
     dropdown:SetBackdropColor(unpack(Theme.Colors.InputFill))
@@ -112,6 +113,9 @@ function Widgets.CreateModernDropdown(parent, label, options, defaultValue, onSe
 
     local selectedText = dropdown:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     selectedText:SetPoint("LEFT", dropdown, "LEFT", 10, 0)
+    selectedText:SetPoint("RIGHT", dropdown, "RIGHT", -30, 0)
+    selectedText:SetJustifyH("LEFT")
+    selectedText:SetWordWrap(false)
     selectedText:SetText(defaultValue)
     selectedText:SetFont(Theme.Font, Theme.Sizes.Body)
 
@@ -122,7 +126,7 @@ function Widgets.CreateModernDropdown(parent, label, options, defaultValue, onSe
 
     local menu = CreateFrame("Frame", nil, dropdown, "BackdropTemplate")
     local menuHeight = math.min(200, #options * 25 + 10)
-    menu:SetSize(320, menuHeight)
+    menu:SetSize(width, menuHeight)
     menu:SetPoint("TOP", dropdown, "BOTTOM", 0, -2)
     menu:SetBackdrop(Theme.FlatBackdrop)
     menu:SetBackdropColor(unpack(Theme.Colors.WindowFill))
@@ -138,7 +142,7 @@ function Widgets.CreateModernDropdown(parent, label, options, defaultValue, onSe
 
     local scrollChild = CreateFrame("Frame", nil, scrollFrame)
     scrollFrame:SetScrollChild(scrollChild)
-    scrollChild:SetSize(needsScrollbar and 280 or 300, #options * 25)
+    scrollChild:SetSize(width - (needsScrollbar and 30 or 10), #options * 25)
 
     -- Scrollbar (only if needed)
     if needsScrollbar then
@@ -190,7 +194,7 @@ function Widgets.CreateModernDropdown(parent, label, options, defaultValue, onSe
 
     for i, option in ipairs(options) do
         local btn = CreateFrame("Button", nil, scrollChild, "BackdropTemplate")
-        btn:SetSize(300, 25)
+        btn:SetSize(width - (needsScrollbar and 30 or 10), 25)
         btn:SetPoint("TOPLEFT", 0, -(i-1) * 25)
         btn:SetBackdrop({
             bgFile = Theme.Textures.White,

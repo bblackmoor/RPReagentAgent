@@ -1218,8 +1218,8 @@ end
 
 -- Scan button to record current character's reagents
 local scanButton = CreateModernButton(trackerContainer, "Scan", Theme.Actions.Scan)
-scanButton:SetSize(100, 45)
-scanButton:SetPoint("TOP", trackerContainer, "TOP", -110, -10)
+scanButton:SetSize(70, 30)
+scanButton:SetPoint("TOPRIGHT", trackerContainer, "TOPRIGHT", -52, -10)
 scanButton:SetScript("OnClick", function()
     if RPReagentAgent and RPReagentAgent.ScanCharacterReagents then
         RPReagentAgent:ScanCharacterReagents()
@@ -1228,12 +1228,35 @@ end)
 
 -- Forward declaration for UpdateTrackerDisplay
 local UpdateTrackerDisplay
+local collapsedCharacters = {}
+local collapsedSections = {}
+local inventoryMenu = CreateFrame("Frame", nil, trackerContainer, "BackdropTemplate")
+inventoryMenu:SetSize(170, 78)
+inventoryMenu:SetBackdrop(Theme.FlatBackdrop)
+inventoryMenu:SetBackdropColor(unpack(Theme.Colors.WindowFill))
+inventoryMenu:SetBackdropBorderColor(unpack(Theme.Colors.ControlBorder))
+inventoryMenu:SetFrameStrata("DIALOG")
+inventoryMenu:Hide()
+local menuButton = CreateSmallButton(trackerContainer, "...", 32)
+menuButton:SetPoint("LEFT", scanButton, "RIGHT", 6, 0)
+inventoryMenu:SetPoint("TOPRIGHT", menuButton, "BOTTOMRIGHT", 0, -3)
+menuButton:SetScript("OnClick", function()
+    if inventoryMenu:IsShown() then inventoryMenu:Hide() else inventoryMenu:Show() end
+end)
+trackerContainer:HookScript("OnHide", function() inventoryMenu:Hide() end)
 
 -- Clear Current button
-local clearCurrentButton = CreateModernButton(trackerContainer, "Clear Current", Theme.Actions.ClearCurrent)
-clearCurrentButton:SetSize(100, 45)
-clearCurrentButton:SetPoint("LEFT", scanButton, "RIGHT", 10, 0)
+local clearCurrentButton = CreateModernButton(inventoryMenu, "Clear Current", Theme.Actions.ClearCurrent)
+clearCurrentButton:SetSize(158, 30)
+clearCurrentButton:SetPoint("TOP", inventoryMenu, "TOP", 0, -5)
 clearCurrentButton:SetScript("OnClick", function()
+    inventoryMenu:Hide()
+    StaticPopup_Show("RPREAGENTAGENT_CLEAR_CURRENT")
+end)
+StaticPopupDialogs["RPREAGENTAGENT_CLEAR_CURRENT"] = {
+    text = "Clear saved reagent data for the current character?",
+    button1 = "Clear", button2 = "Cancel", timeout = 0, whileDead = true, hideOnEscape = true,
+    OnAccept = function()
     local playerName = UnitName("player")
     local realmName = GetRealmName()
     local characterKey = playerName .. "-" .. realmName
@@ -1250,13 +1273,15 @@ clearCurrentButton:SetScript("OnClick", function()
     else
         print("|cFFFF0000RPReagentAgent:|r No data found for current character")
     end
-end)
+    end,
+}
 
 -- Clear All Data button
-local clearAllButton = CreateModernButton(trackerContainer, "Clear All", Theme.Actions.Destructive)
-clearAllButton:SetSize(100, 45)
-clearAllButton:SetPoint("LEFT", clearCurrentButton, "RIGHT", 10, 0)
+local clearAllButton = CreateModernButton(inventoryMenu, "Clear All", Theme.Actions.Destructive)
+clearAllButton:SetSize(158, 30)
+clearAllButton:SetPoint("TOP", clearCurrentButton, "BOTTOM", 0, -5)
 clearAllButton:SetScript("OnClick", function()
+    inventoryMenu:Hide()
     -- Confirmation dialog
     StaticPopupDialogs["RPREAGENTAGENT_CLEAR_TRACKER"] = {
         text = "Are you sure you want to clear ALL character reagent data?\n\nThis cannot be undone!",
@@ -1291,8 +1316,8 @@ end
 local trackerExpansionDropdown = CreateModernDropdown(trackerContainer, "Expansion:", trackerExpansionOptions, RPReagentAgent.ExpansionData["All"].name, function(value)
     trackerExpansion = value
     UpdateTrackerDisplay()
-end)
-trackerExpansionDropdown:SetPoint("TOP", trackerContainer, "TOP", 0, -65)
+end, 182)
+trackerExpansionDropdown:SetPoint("TOPLEFT", trackerContainer, "TOPLEFT", 12, -50)
 
 -- Profession filter
 local trackerProfession = "All"
@@ -1305,18 +1330,13 @@ table.sort(trackerProfessionOptions, function(a, b) return a.text < b.text end)
 local trackerProfessionDropdown = CreateModernDropdown(trackerContainer, "Trade Goods:", trackerProfessionOptions, RPReagentAgent.TradeGoodsData["All"].name, function(value)
     trackerProfession = value
     UpdateTrackerDisplay()
-end)
-trackerProfessionDropdown:SetPoint("TOP", trackerExpansionDropdown, "BOTTOM", 0, -10)
+end, 182)
+trackerProfessionDropdown:SetPoint("LEFT", trackerExpansionDropdown, "RIGHT", 10, 0)
 
 -- Search box
-local trackerSearchLabel = trackerContainer:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-trackerSearchLabel:SetPoint("TOP", trackerProfessionDropdown, "BOTTOM", 0, -15)
-trackerSearchLabel:SetText("Search Item:")
-trackerSearchLabel:SetFont(Theme.Font, Theme.Sizes.Label)
-
 local trackerSearchBox = CreateFrame("EditBox", nil, trackerContainer, "BackdropTemplate")
-trackerSearchBox:SetSize(300, 30)
-trackerSearchBox:SetPoint("TOP", trackerSearchLabel, "BOTTOM", 0, -5)
+trackerSearchBox:SetSize(250, 30)
+trackerSearchBox:SetPoint("TOPLEFT", trackerContainer, "TOPLEFT", 12, -10)
 trackerSearchBox:SetAutoFocus(false)
 trackerSearchBox:SetFontObject("GameFontHighlight")
 trackerSearchBox:SetBackdrop(Theme.FlatBackdrop)
@@ -1326,7 +1346,7 @@ trackerSearchBox:SetTextInsets(8, 30, 0, 0)  -- Add right padding for clear butt
 
 local trackerSearchPlaceholder = trackerSearchBox:CreateFontString(nil, "OVERLAY", "GameFontDisable")
 trackerSearchPlaceholder:SetPoint("LEFT", trackerSearchBox, "LEFT", 8, 0)
-trackerSearchPlaceholder:SetText("Type to search items...")
+trackerSearchPlaceholder:SetText("Search reagents...")
 trackerSearchPlaceholder:SetFont(Theme.Font, Theme.Sizes.Label)
 
 -- Clear button (X)
@@ -1378,9 +1398,27 @@ end)
 
 -- Scrollable character list with border
 local trackerBorderFrame = CreateFrame("Frame", nil, trackerContainer, "BackdropTemplate")
-trackerBorderFrame:SetPoint("TOP", trackerSearchBox, "BOTTOM", 0, -10)
-trackerBorderFrame:SetPoint("LEFT", trackerContainer, "LEFT", 40, 0)
-trackerBorderFrame:SetPoint("RIGHT", trackerContainer, "RIGHT", -40, 0)
+local inventorySummary = trackerContainer:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+inventorySummary:SetPoint("TOPLEFT", trackerContainer, "TOPLEFT", 12, -120)
+inventorySummary:SetFont(Theme.Font, Theme.Sizes.Small)
+local collapseAll = CreateSmallButton(trackerContainer, "Collapse all", 90)
+collapseAll:SetPoint("TOPRIGHT", trackerContainer, "TOPRIGHT", -12, -112)
+local expandAll = CreateSmallButton(trackerContainer, "Expand all", 90)
+expandAll:SetPoint("RIGHT", collapseAll, "LEFT", -5, 0)
+local function SetInventoryCollapsed(value)
+    for key in pairs(RPReagentAgentTrackerDB and RPReagentAgentTrackerDB.characterReagents or {}) do
+        collapsedCharacters[key] = value
+        for _, suffix in ipairs({"_bags", "_reagentBank", "_bank"}) do
+            collapsedSections[key .. suffix] = value
+        end
+    end
+    UpdateTrackerDisplay()
+end
+expandAll:SetScript("OnClick", function() SetInventoryCollapsed(false) end)
+collapseAll:SetScript("OnClick", function() SetInventoryCollapsed(true) end)
+trackerBorderFrame:SetPoint("TOP", trackerContainer, "TOP", 0, -150)
+trackerBorderFrame:SetPoint("LEFT", trackerContainer, "LEFT", 12, 0)
+trackerBorderFrame:SetPoint("RIGHT", trackerContainer, "RIGHT", -12, 0)
 trackerBorderFrame:SetPoint("BOTTOM", trackerContainer, "BOTTOM", 0, 10)
 trackerBorderFrame:SetBackdrop({
     bgFile = nil,
@@ -1529,13 +1567,11 @@ local noDataMessage = trackerScrollParent:CreateFontString(nil, "OVERLAY", "Game
 noDataMessage:SetPoint("TOPLEFT", trackerScrollParent, "TOPLEFT", 15, -20)
 noDataMessage:SetWidth(300)
 noDataMessage:SetJustifyH("LEFT")
-noDataMessage:SetText(Theme.MarkupText("@{Gold}@No character data found!|r\n\n@{White}@Click 'Scan Current Character' to record this character's reagents.|r\n\nData will be saved across all your characters."))
+noDataMessage:SetText(Theme.MarkupText("@{Gold}@No character data found!|r\n\n@{White}@Click 'Scan' to record this character's reagents.|r\n\nData will be saved across all your characters."))
 noDataMessage:SetFont(Theme.Font, Theme.Sizes.Body)
 noDataMessage:SetSpacing(4)
 
--- Track collapsed state
-local collapsedCharacters = {}
-local collapsedSections = {}
+-- Collapsed state is declared before the action callbacks.
 
 -- Function to update tracker display
 UpdateTrackerDisplay = function()
@@ -1555,7 +1591,15 @@ UpdateTrackerDisplay = function()
         end
     end
 
+    local characterCount = 0
+    for _, data in pairs(RPReagentAgentTrackerDB and RPReagentAgentTrackerDB.characterReagents or {}) do
+        if Controller.TrackerCharacterMatches(data, trackerSearchBox:GetText():lower()) then
+            characterCount = characterCount + 1
+        end
+    end
+    inventorySummary:SetText(characterCount .. " characters")
     if not RPReagentAgentTrackerDB or not RPReagentAgentTrackerDB.characterReagents or not next(RPReagentAgentTrackerDB.characterReagents) then
+        trackerScrollChild:SetHeight(1)
         noDataMessage:Show()
         return
     end
@@ -1574,11 +1618,14 @@ UpdateTrackerDisplay = function()
         if shouldShowCharacter then
         -- Character header (clickable to expand/collapse)
         local charHeaderFrame = CreateFrame("Button", nil, trackerScrollChild)
-        charHeaderFrame:SetSize(300, 35)
+        charHeaderFrame:SetSize(330, 35)
+        local headerFill = charHeaderFrame:CreateTexture(nil, "BACKGROUND")
+        headerFill:SetAllPoints()
+        headerFill:SetColorTexture(unpack(Theme.Colors.SmallButtonFill))
         charHeaderFrame:SetPoint("TOPLEFT", trackerScrollChild, "TOPLEFT", 10, yOffset)
 
         local expandIcon = charHeaderFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-        expandIcon:SetPoint("LEFT", charHeaderFrame, "LEFT", 0, 5)
+        expandIcon:SetPoint("LEFT", charHeaderFrame, "LEFT", 5, 5)
         -- Default to expanded if not set
         if collapsedCharacters[characterKey] == nil then
             collapsedCharacters[characterKey] = false
@@ -1635,7 +1682,7 @@ UpdateTrackerDisplay = function()
             -- Last scan time
             local scanTime = trackerScrollChild:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
             scanTime:SetPoint("TOPLEFT", trackerScrollChild, "TOPLEFT", 25, yOffset)
-            scanTime:SetText(Theme.MarkupText("@{Muted}@Last scanned: ") .. date("%Y-%m-%d %H:%M", data.lastScan) .. "|r")
+            scanTime:SetText(Theme.MarkupText("@{Muted}@Last scanned: ") .. (data.lastScan and date("%Y-%m-%d %H:%M", data.lastScan) or "Unknown") .. "|r")
             scanTime:SetFont(Theme.Font, Theme.Sizes.Small)
             yOffset = yOffset - 20
 
@@ -1689,7 +1736,14 @@ UpdateTrackerDisplay = function()
 
                             local itemText = itemFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
                             itemText:SetPoint("LEFT", itemFrame, "LEFT", 0, 0)
-                            itemText:SetText(itemName .. Theme.MarkupText(" @{Muted}@x") .. count .. "|r")
+                            itemText:SetText(itemName)
+                            itemText:SetPoint("RIGHT", itemFrame, "RIGHT", -55, 0)
+                            itemText:SetJustifyH("LEFT")
+                            itemText:SetWordWrap(false)
+                            local quantityText = itemFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+                            quantityText:SetPoint("RIGHT", itemFrame, "RIGHT", 0, 0)
+                            quantityText:SetFont(Theme.Font, Theme.Sizes.Small)
+                            quantityText:SetText(count)
                             itemText:SetFont(Theme.Font, Theme.Sizes.Small)
 
                             -- Add tooltip
@@ -1777,7 +1831,14 @@ UpdateTrackerDisplay = function()
 
                             local itemText = itemFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
                             itemText:SetPoint("LEFT", itemFrame, "LEFT", 0, 0)
-                            itemText:SetText(itemName .. Theme.MarkupText(" @{Muted}@x") .. count .. "|r")
+                            itemText:SetText(itemName)
+                            itemText:SetPoint("RIGHT", itemFrame, "RIGHT", -55, 0)
+                            itemText:SetJustifyH("LEFT")
+                            itemText:SetWordWrap(false)
+                            local quantityText = itemFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+                            quantityText:SetPoint("RIGHT", itemFrame, "RIGHT", 0, 0)
+                            quantityText:SetFont(Theme.Font, Theme.Sizes.Small)
+                            quantityText:SetText(count)
                             itemText:SetFont(Theme.Font, Theme.Sizes.Small)
 
                             -- Add tooltip
@@ -1865,7 +1926,14 @@ UpdateTrackerDisplay = function()
 
                             local itemText = itemFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
                             itemText:SetPoint("LEFT", itemFrame, "LEFT", 0, 0)
-                            itemText:SetText(itemName .. Theme.MarkupText(" @{Muted}@x") .. count .. "|r")
+                            itemText:SetText(itemName)
+                            itemText:SetPoint("RIGHT", itemFrame, "RIGHT", -55, 0)
+                            itemText:SetJustifyH("LEFT")
+                            itemText:SetWordWrap(false)
+                            local quantityText = itemFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+                            quantityText:SetPoint("RIGHT", itemFrame, "RIGHT", 0, 0)
+                            quantityText:SetFont(Theme.Font, Theme.Sizes.Small)
+                            quantityText:SetText(count)
                             itemText:SetFont(Theme.Font, Theme.Sizes.Small)
 
                             -- Add tooltip
