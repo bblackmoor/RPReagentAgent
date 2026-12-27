@@ -57,7 +57,7 @@ closeBtn:SetPushedTexture("Interface\\Buttons\\UI-Panel-MinimizeButton-Down")
 closeBtn:SetScript("OnClick", function() mainFrame:Hide() end)
 
 -- Tab system
-local currentTab = "Filters"
+local currentTab = "Transfers"
 local function CreateTab(parent, text, position, onClick)
     return Widgets.CreateTab(parent, text, position, onClick, function()
         return currentTab == text
@@ -111,8 +111,8 @@ end
 -- Tab buttons
 local filtersTab, recipesTab, trackerTab
 
-filtersTab = CreateTab(mainFrame, "Filters", 0, function()
-    currentTab = "Filters"
+filtersTab = CreateTab(mainFrame, "Transfers", 0, function()
+    currentTab = "Transfers"
     filtersContainer:Show()
     recipesContainer:Hide()
     trackerContainer:Hide()
@@ -167,8 +167,8 @@ recipesTab = CreateTab(mainFrame, "Recipes", 1, function()
     RPReagentAgentGUI.toonDropdown:SetPoint("TOP", toonDropdownContainer, "TOP", 0, -10)
 end)
 
-trackerTab = CreateTab(mainFrame, "Tracker", 2, function()
-    currentTab = "Tracker"
+trackerTab = CreateTab(mainFrame, "Inventory", 2, function()
+    currentTab = "Inventory"
     filtersContainer:Hide()
     recipesContainer:Hide()
     trackerContainer:Show()
@@ -1214,7 +1214,7 @@ function RPReagentAgentGUI.PopulateRecipeList(recipes, professionName)
     UpdateRecipeList()
 end
 
--- ========== CHARACTER TRACKER TAB ==========
+-- ========== CHARACTER INVENTORY TAB ==========
 
 -- Scan button to record current character's reagents
 local scanButton = CreateModernButton(trackerContainer, "Scan", Theme.Actions.Scan)
@@ -1928,8 +1928,8 @@ local itemInfoFrame = CreateFrame("Frame")
 local updatePending = false
 itemInfoFrame:RegisterEvent("GET_ITEM_INFO_RECEIVED")
 itemInfoFrame:SetScript("OnEvent", function(self, event, itemID)
-    -- Only refresh if we're on the tracker tab and have tracker data
-    if currentTab == "Tracker" and RPReagentAgentTrackerDB and RPReagentAgentTrackerDB.characterReagents and not updatePending then
+    -- Only refresh if we're on the inventory tab and have tracker data
+    if currentTab == "Inventory" and RPReagentAgentTrackerDB and RPReagentAgentTrackerDB.characterReagents and not updatePending then
         -- Check if this item is in any character's data
         for _, data in pairs(RPReagentAgentTrackerDB.characterReagents) do
             if (data.bags and data.bags[itemID]) or (data.bank and data.bank[itemID]) then
@@ -2240,7 +2240,7 @@ helpText:SetPoint("TOPLEFT", helpScrollChild, "TOPLEFT", 10, -10)
 helpText:SetPoint("TOPRIGHT", helpScrollChild, "TOPRIGHT", -10, -10)
 helpText:SetWidth(370)
 helpText:SetJustifyH("LEFT")
-helpText:SetText(Theme.MarkupText([[@{Success}@Tracker Tab:|r
+helpText:SetText(Theme.MarkupText([[@{Success}@Inventory Tab:|r
 • Click "Scan" to record your character's reagents
 • View your reagents organized by expansion
 • Search for specific reagents
@@ -2252,7 +2252,7 @@ helpText:SetText(Theme.MarkupText([[@{Success}@Tracker Tab:|r
 • Click "Check Reagents" to see what you need
   - Scans bags, reagent bank, bank, and warbank
   - Uses cached bank/warbank data if bank is closed
-  - Open bank and scan via Tracker tab to update cache
+  - Open bank and scan via Inventory tab to update cache
 • Click "Withdraw Reagents" to withdraw from bank
 • Use "Selected Only" to filter to selected recipes
 • Quantities persist across profession window reopening
