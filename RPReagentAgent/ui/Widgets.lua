@@ -51,7 +51,7 @@ function Widgets.CreateToggle(parent, text, checked, onChange)
     local style = Theme.Toggle
     local track = CreateFrame("Frame", nil, toggle, "BackdropTemplate")
     track:SetSize(style.Width, style.Height)
-    track:SetPoint("LEFT", toggle, "LEFT", 0, 0)
+    track:SetPoint("RIGHT", toggle, "RIGHT", 0, 0)
     track:SetBackdrop(Theme.FlatBackdrop)
     track:SetBackdropBorderColor(unpack(Theme.Colors.ControlBorder))
     track:EnableMouse(false)
@@ -61,7 +61,7 @@ function Widgets.CreateToggle(parent, text, checked, onChange)
     thumb:SetSize(style.ThumbSize, style.ThumbSize)
 
     local label = toggle:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    label:SetPoint("LEFT", track, "RIGHT", 8, 0)
+    label:SetPoint("LEFT", toggle, "LEFT", 0, 0)
     label:SetText(text)
     label:SetFont(Theme.Font, Theme.Sizes.Label)
 
@@ -286,4 +286,73 @@ function Widgets.CreateSmallButton(parent, text, width)
     end)
 
     return btn
+end
+
+-- Compact multi-select section with persistent expansion state.
+function Widgets.CreateSelectionSection(parent, title, options, selected, state, key)
+    local section = CreateFrame("Frame", nil, parent)
+    section:SetWidth(320)
+    local header = Widgets.CreateModernButton(section, "", Theme.Actions.Neutral, 320, 26)
+    header:SetPoint("TOP")
+    local caption = header:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    caption:SetPoint("LEFT", 8, 0)
+    caption:SetFont(Theme.Font, Theme.Sizes.Label)
+    local body = CreateFrame("Frame", nil, section)
+    body:SetPoint("TOP", header, "BOTTOM", 0, -4)
+    local height = 26 + math.ceil(#options / 2) * 20
+    body:SetSize(320, height)
+    local checks = {}
+    local function refresh()
+        local count = 0
+        for _, option in ipairs(options) do
+            if selected[option.key] then count = count + 1 end
+        end
+        local open = state[key] == true
+        caption:SetText((open and "- " or "+ ") .. title .. " (" .. count .. "/" .. #options .. ")")
+        body:SetShown(open)
+        section:SetHeight(open and (30 + height) or 26)
+    end
+    local function setAll(value)
+        if not value then
+            for k in pairs(selected) do selected[k] = nil end
+        end
+        for i, option in ipairs(options) do
+            selected[option.key] = value or nil
+            checks[i]:SetChecked(value)
+        end
+        refresh()
+    end
+    local all = Widgets.CreateModernButton(body, "Select All", Theme.Actions.Neutral, 100, 22)
+    all:SetPoint("TOPLEFT")
+    all:SetScript("OnClick", function() setAll(true) end)
+    local clear = Widgets.CreateModernButton(body, "Clear All", Theme.Actions.Neutral, 100, 22)
+    clear:SetPoint("LEFT", all, "RIGHT", 5, 0)
+    clear:SetScript("OnClick", function() setAll(false) end)
+    for i, option in ipairs(options) do
+        local optionKey = option.key
+        local row = CreateFrame("Button", nil, body)
+        row:SetSize(160, 20)
+        row:SetPoint("TOPLEFT", (i-1)%2*160, -26-math.floor((i-1)/2)*20)
+        local check = CreateFrame("CheckButton", nil, row, "UICheckButtonTemplate")
+        check:SetSize(18, 18)
+        check:SetPoint("LEFT")
+        check:EnableMouse(false)
+        check:SetChecked(not not selected[optionKey])
+        checks[i] = check
+        local label = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        label:SetPoint("LEFT", check, "RIGHT", 3, 0)
+        label:SetFont(Theme.Font, Theme.Sizes.Label)
+        label:SetText(option.name)
+        row:SetScript("OnClick", function()
+            selected[optionKey] = not selected[optionKey] or nil
+            check:SetChecked(not not selected[optionKey])
+            refresh()
+        end)
+    end
+    header:SetScript("OnClick", function()
+        state[key] = not state[key]
+        refresh()
+    end)
+    refresh()
+    return section
 end

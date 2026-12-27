@@ -186,103 +186,17 @@ local selectedProfession = "All"
 local excludedProfessions = {}  -- Table to store multiple excluded professions
 local selectedBankType = "Both"
 
--- Expansion checkboxes
-local expansionLabel = filtersContainer:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-expansionLabel:SetPoint("TOP", filtersContainer, "TOP", -120, -10)
-expansionLabel:SetText(Theme.MarkupText("@{Accent}@Expansions:|r"))
-expansionLabel:SetFont(Theme.Font, Theme.Sizes.Body)
-
-local expansionCheckboxContainer = CreateFrame("Frame", nil, filtersContainer)
-expansionCheckboxContainer:SetSize(320, 150)
-expansionCheckboxContainer:SetPoint("TOP", filtersContainer, "TOP", 0, -35)
-
--- Load saved selected expansions
-if not RPReagentAgentDB then RPReagentAgentDB = {} end
-if not RPReagentAgentDB.selectedExpansions then
-    RPReagentAgentDB.selectedExpansions = {}
-end
+-- Persistent filter selections and presentation state.
+RPReagentAgentDB = RPReagentAgentDB or {}
+RPReagentAgentDB.selectedExpansions = RPReagentAgentDB.selectedExpansions or {}
+RPReagentAgentDB.excludedProfessions = RPReagentAgentDB.excludedProfessions or {}
+RPReagentAgentDB.filterSections = RPReagentAgentDB.filterSections or {}
 local selectedExpansions = RPReagentAgentDB.selectedExpansions
-
--- Create expansion checkboxes
-local expansionCheckboxes = {}
+excludedProfessions = RPReagentAgentDB.excludedProfessions
 local expansionList = {}
 for _, exp in ipairs({"Classic", "TBC", "WotLK", "Cataclysm", "MoP", "WoD", "Legion", "BfA", "Shadowlands", "Dragonflight", "TWW", "Midnight"}) do
     table.insert(expansionList, {key = exp, name = RPReagentAgent.ExpansionData[exp].name})
 end
-
-local row = 0
-local col = 0
-for i, exp in ipairs(expansionList) do
-    local checkbox = CreateFrame("CheckButton", nil, expansionCheckboxContainer, "UICheckButtonTemplate")
-    checkbox:SetSize(20, 20)
-    checkbox:SetPoint("TOPLEFT", expansionCheckboxContainer, "TOPLEFT", col * 160, -row * 25)
-    checkbox.expKey = exp.key
-
-    -- Load saved state
-    if selectedExpansions[exp.key] then
-        checkbox:SetChecked(true)
-    end
-
-    checkbox:SetScript("OnClick", function(self)
-        selectedExpansions[self.expKey] = self:GetChecked() or nil
-        RPReagentAgentDB.selectedExpansions = selectedExpansions
-    end)
-
-    local label = expansionCheckboxContainer:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    label:SetPoint("LEFT", checkbox, "RIGHT", 5, 0)
-    label:SetText(exp.name)
-    label:SetFont(Theme.Font, Theme.Sizes.Label)
-
-    table.insert(expansionCheckboxes, checkbox)
-
-    col = col + 1
-    if col >= 2 then
-        col = 0
-        row = row + 1
-    end
-end
-
--- Expansion Select All / Deselect All buttons
-local expSelectAllButton = CreateModernButton(filtersContainer, "Select All", Theme.Actions.Positive)
-expSelectAllButton:SetSize(80, 22)
-expSelectAllButton:SetPoint("LEFT", expansionLabel, "RIGHT", 10, 0)
-expSelectAllButton:SetScript("OnClick", function()
-    for _, checkbox in ipairs(expansionCheckboxes) do
-        checkbox:SetChecked(true)
-        selectedExpansions[checkbox.expKey] = true
-    end
-    RPReagentAgentDB.selectedExpansions = selectedExpansions
-end)
-
-local expDeselectAllButton = CreateModernButton(filtersContainer, "Deselect All", Theme.Actions.Neutral)
-expDeselectAllButton:SetSize(90, 22)
-expDeselectAllButton:SetPoint("LEFT", expSelectAllButton, "RIGHT", 5, 0)
-expDeselectAllButton:SetScript("OnClick", function()
-    selectedExpansions = {}
-    RPReagentAgentDB.selectedExpansions = selectedExpansions
-    for _, checkbox in ipairs(expansionCheckboxes) do
-        checkbox:SetChecked(false)
-    end
-end)
-
--- Trade Goods checkboxes
-local excludeProfessionLabel = filtersContainer:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-excludeProfessionLabel:SetPoint("TOP", expansionCheckboxContainer, "BOTTOM", -120, -10)
-excludeProfessionLabel:SetText(Theme.MarkupText("@{Accent}@Trade Goods:|r"))
-excludeProfessionLabel:SetFont(Theme.Font, Theme.Sizes.Body)
-
-local excludeCheckboxContainer = CreateFrame("Frame", nil, filtersContainer)
-excludeCheckboxContainer:SetSize(320, 120)
-excludeCheckboxContainer:SetPoint("TOP", expansionCheckboxContainer, "BOTTOM", 0, -35)
-
--- Load saved excluded professions
-if not RPReagentAgentDB then RPReagentAgentDB = {} end
-if RPReagentAgentDB.excludedProfessions then
-    excludedProfessions = RPReagentAgentDB.excludedProfessions
-end
-
--- Create checkboxes for each trade goods category
-local excludeCheckboxes = {}
 local professionList = {}
 for key, data in pairs(RPReagentAgent.TradeGoodsData) do
     if key ~= "All" then
@@ -290,63 +204,10 @@ for key, data in pairs(RPReagentAgent.TradeGoodsData) do
     end
 end
 table.sort(professionList, function(a, b) return a.name < b.name end)
-
-local row = 0
-local col = 0
-for i, prof in ipairs(professionList) do
-    local checkbox = CreateFrame("CheckButton", nil, excludeCheckboxContainer, "UICheckButtonTemplate")
-    checkbox:SetSize(20, 20)
-    checkbox:SetPoint("TOPLEFT", excludeCheckboxContainer, "TOPLEFT", col * 160, -row * 25)
-    checkbox.profKey = prof.key  -- Store the key with the checkbox
-
-    -- Load saved state
-    if excludedProfessions[prof.key] then
-        checkbox:SetChecked(true)
-    end
-
-    checkbox:SetScript("OnClick", function(self)
-        excludedProfessions[self.profKey] = self:GetChecked() or nil
-        RPReagentAgentDB.excludedProfessions = excludedProfessions
-    end)
-
-    local label = excludeCheckboxContainer:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    label:SetPoint("LEFT", checkbox, "RIGHT", 5, 0)
-    label:SetText(prof.name)
-    label:SetFont(Theme.Font, Theme.Sizes.Label)
-
-    table.insert(excludeCheckboxes, checkbox)
-
-    col = col + 1
-    if col >= 2 then
-        col = 0
-        row = row + 1
-    end
-end
-
--- Select All / Deselect All buttons (created after checkboxes so they can access the array)
-local selectAllButton = CreateModernButton(filtersContainer, "Select All", Theme.Actions.Positive)
-selectAllButton:SetSize(80, 22)
-selectAllButton:SetPoint("LEFT", excludeProfessionLabel, "RIGHT", 10, 0)
-selectAllButton:SetScript("OnClick", function()
-    -- Update all checkboxes and their data
-    for _, checkbox in ipairs(excludeCheckboxes) do
-        checkbox:SetChecked(true)
-        excludedProfessions[checkbox.profKey] = true
-    end
-    RPReagentAgentDB.excludedProfessions = excludedProfessions
-end)
-
-local deselectAllButton = CreateModernButton(filtersContainer, "Deselect All", Theme.Actions.Neutral)
-deselectAllButton:SetSize(90, 22)
-deselectAllButton:SetPoint("LEFT", selectAllButton, "RIGHT", 5, 0)
-deselectAllButton:SetScript("OnClick", function()
-    excludedProfessions = {}
-    RPReagentAgentDB.excludedProfessions = excludedProfessions
-    -- Update all checkboxes
-    for _, checkbox in ipairs(excludeCheckboxes) do
-        checkbox:SetChecked(false)
-    end
-end)
+local expansionSection = Widgets.CreateSelectionSection(filtersContainer, "Expansions", expansionList, selectedExpansions, RPReagentAgentDB.filterSections, "expansions")
+expansionSection:SetPoint("TOP", filtersContainer, "TOP", 0, -10)
+local tradeSection = Widgets.CreateSelectionSection(filtersContainer, "Exclude Trade Goods", professionList, excludedProfessions, RPReagentAgentDB.filterSections, "tradeGoods")
+tradeSection:SetPoint("TOP", expansionSection, "BOTTOM", 0, -8)
 
 -- Profession dropdown
 local professionOptions = {
@@ -371,7 +232,7 @@ local professionDropdown = CreateModernDropdown(filtersContainer, "Profession:",
     selectedProfession = value
     RPReagentAgentDB.selectedProfession = value
 end)
-professionDropdown:SetPoint("TOP", excludeCheckboxContainer, "BOTTOM", 0, -35)
+professionDropdown:SetPoint("TOP", tradeSection, "BOTTOM", 0, -12)
 
 local bankTypeOptions = {
     {text = "Bank", value = "Bank"},
@@ -1094,25 +955,13 @@ noRecipesMessage:SetFont(Theme.Font, Theme.Sizes.Body)
 noRecipesMessage:SetSpacing(4)
 noRecipesMessage:Hide()
 
--- Exact amounts checkbox
-local exactAmountsCheckbox = CreateFrame("CheckButton", nil, recipesContainer, "UICheckButtonTemplate")
-exactAmountsCheckbox:SetSize(24, 24)
+-- Exact amounts preference
+RPReagentAgentDB.recipeSettings = RPReagentAgentDB.recipeSettings or {}
+local exactAmountsCheckbox = Widgets.CreateToggle(recipesContainer, "Withdraw exact amounts only",
+    RPReagentAgentDB.recipeSettings.exactAmounts, function(checked)
+        RPReagentAgentDB.recipeSettings.exactAmounts = checked
+    end)
 exactAmountsCheckbox:SetPoint("BOTTOMLEFT", scrollFrame, "BOTTOMLEFT", 0, -45)
--- Load saved state
-if not RPReagentAgentDB then RPReagentAgentDB = {} end
-if not RPReagentAgentDB.recipeSettings then RPReagentAgentDB.recipeSettings = {} end
-if RPReagentAgentDB.recipeSettings.exactAmounts then
-    exactAmountsCheckbox:SetChecked(true)
-end
--- Save state when changed
-exactAmountsCheckbox:SetScript("OnClick", function(self)
-    RPReagentAgentDB.recipeSettings.exactAmounts = self:GetChecked()
-end)
-
-local exactAmountsLabel = recipesContainer:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-exactAmountsLabel:SetPoint("LEFT", exactAmountsCheckbox, "RIGHT", 5, 0)
-exactAmountsLabel:SetText("Withdraw exact amounts only")
-exactAmountsLabel:SetFont(Theme.Font, Theme.Sizes.Label)
 
 -- Withdraw button
 local withdrawRecipeButton = CreateModernButton(recipesContainer, "Withdraw Reagents", Theme.Actions.Withdraw, 160, 35)
