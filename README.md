@@ -6,9 +6,11 @@ A World of Warcraft Retail reagent-management addon forked from [ReagentBankMana
 
 - Deposits, withdrawals and recipe withdrawals share one transaction queue.
 - At most one transfer is in flight. The queue waits until source and destination inventory state confirms movement, then waits at least 500 ms before the next operation.
-- Locked or changed sources, unavailable banks, occupied cursors, no eligible destinations, game errors, combat and five-second confirmation timeouts stop the queue; no automatic retries.
+- Withdrawals prefer the reagent bag for eligible items, falling back to ordinary bags when needed. An explicitly rejected reagent-bag placement can use a normal bag only while the original item remains on the cursor.
+- Locked or changed sources, unavailable banks, occupied cursors, no eligible destinations, other game errors, combat and five-second confirmation timeouts stop the queue; no automatic retries of unconfirmed moves.
 - Progress and final counts reflect confirmed stacks and quantities. Cancelling stops future transfers, but a transfer already sent to the game may still complete.
 - A charcoal and gold interface with antique-bronze selection accents, matching RP Emote Menu's settings style.
+- Window fonts refresh automatically after display resolution or UI-scale changes, without changing the chosen addon scale.
 - Persistent bank preferences use on/off switches; existing expansion, profession, trade-good and recipe selections retain checkboxes.
 - **Exclude Soulbound and Warbound** (enabled by default, remembered per character) skips bound items during general deposit and withdrawal. Recipe-specific withdrawals are unaffected.
 

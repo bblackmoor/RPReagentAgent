@@ -3,6 +3,8 @@ RPReagentAgentGUI = {}
 local Controller = RPReagentAgent.Controller
 local Theme = RPReagentAgent.Theme
 local Widgets = RPReagentAgent.Widgets
+local Typography = RPReagentAgent.Typography
+local scheduleFontRefresh
 local CreateModernDropdown = Widgets.CreateModernDropdown
 local CreateModernButton = Widgets.CreateModernButton
 local CreateSmallButton = Widgets.CreateSmallButton
@@ -2198,6 +2200,7 @@ scaleSlider:SetScript("OnValueChanged", function(self, value)
     scaleValueText:SetText(string.format("%.2f", value))
     mainFrame:SetScale(value)
     RPReagentAgentTrackerDB.scale = value
+    if scheduleFontRefresh then scheduleFontRefresh() end
 end)
 
 -- Scale info text
@@ -2586,6 +2589,9 @@ function RPReagentAgentGUI.ToggleSettings()
     end
 end
 
+-- Both windows must refresh even when hidden or their tabs are inactive.
+scheduleFontRefresh = Typography.Watch(mainFrame, settingsFrame)
+
 -- Initialize scale after saved variables are loaded
 function RPReagentAgentGUI.InitializeScale()
     if not RPReagentAgentTrackerDB then RPReagentAgentTrackerDB = {} end
@@ -2593,9 +2599,8 @@ function RPReagentAgentGUI.InitializeScale()
         RPReagentAgentTrackerDB.scale = 1.0
     end
 
-    -- Apply scale with pixel-perfect positioning
-    local uiScale = UIParent:GetEffectiveScale()
     mainFrame:SetScale(RPReagentAgentTrackerDB.scale)
+    scheduleFontRefresh()
 
     -- Force frame to snap to pixel grid to prevent blurry borders
     mainFrame:SetClampedToScreen(true)

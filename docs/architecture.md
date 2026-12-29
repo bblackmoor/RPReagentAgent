@@ -12,6 +12,7 @@ addon and must retain their case and relative paths.
 - **ui/Theme.lua** — the original color palette, shared textures, font sizes
   and named text-color markup. This is the starting point for redesigning
   presentation without editing transfer logic.
+- **ui/Typography.lua** — deferred, coalesced glyph refresh on resolution and UI-scale changes.
 - **ui/Widgets.lua** — reusable tab, dropdown and button widgets. Callbacks are
   provided by the view; widget factories do not read saved application data.
 - **ui/Minimap.lua** — minimap button, dragging, tooltip, and restoration of its

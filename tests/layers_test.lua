@@ -3,6 +3,8 @@
 local log = print
 print = function() end
 local frames = {}
+local displayScale = 1
+local displayTimers = {}
 local MT = {}
 local methods = {}
 MT.__index = function(_, key)
@@ -57,7 +59,23 @@ function methods:SetTextColor(...) self.textColor={...} end
 function methods:SetTexture(path) self.texture=path end
 function methods:SetVertexColor(...) self.vertexColor={...} end
 function methods:ClearAllPoints() self.point=nil end
-function methods:SetFont(...) self.font={...} end
+-- Model the cached glyph scale: an identical SetFont call leaves stale glyphs.
+function methods:GetFont()
+    return unpack(self.font or {"Fonts\\FRIZQT__.TTF",12,""})
+end
+function methods:SetFont(file,size,flags)
+    local oldFile,oldSize,oldFlags = self:GetFont()
+    flags = flags or ""
+    if oldFile~=file or oldSize~=size or (oldFlags or "")~=flags or not self.glyphScale then
+        self.glyphScale = displayScale
+        self.fontChanges = (self.fontChanges or 0) + 1
+    end
+    self.font={file,size,flags}
+    return true
+end
+function methods:SetFontObject()
+    self:SetFont("Fonts\\FRIZQT__.TTF",12,"")
+end
 function methods:GetChildren() return unpack(self.children) end
 function methods:GetRegions() return unpack(self.regions) end
 function methods:GetObjectType() return self.kind end
@@ -90,7 +108,17 @@ RPReagentAgentTrackerDB={}
 function UnitName() return "Test" end
 function GetRealmName() return "Realm" end
 function GetTime() return 1 end
-C_Timer={After=function() end}
+C_Timer={After=function(delay,callback)
+    if delay==0 then displayTimers[#displayTimers+1]=callback end
+end}
+local function flushDisplayTimers()
+    local count=0
+    while #displayTimers>0 do
+        count=count+1
+        assert(count<20,"font refresh did not settle")
+        table.remove(displayTimers,1)()
+    end
+end
 local itemNames={[10]="Silverleaf",[20]="Copper Ore"}
 local requested={}
 C_Item={RequestLoadItemDataByID=function(id) requested[#requested+1]=id end,
@@ -105,7 +133,7 @@ for line in io.lines("RPReagentAgent/RPReagentAgent.toc") do
         n=n+1
     end
 end
-assert(n==7,"Unexpected TOC module count: "..n)
+assert(n==8,"Unexpected TOC module count: "..n)
 local Agent=RPReagentAgent
 local Controller=assert(Agent.Controller)
 local Theme=assert(Agent.Theme)
@@ -132,6 +160,7 @@ for _, frame in ipairs(frames) do
         frame.scripts.OnEvent(frame,"ADDON_LOADED","RPReagentAgent")
     end
 end
+flushDisplayTimers()
 -- The two switches keep their order and drive the same persisted preferences.
 -- Native checkboxes still exist for multiple-item selection.
 local autoOpen, excludeBound, selectionCheckbox
@@ -291,16 +320,75 @@ assert(#professions==3 and professions[2].value=="Alchemy")
 -- Ensure the real recipe viewer can build a row and dispatch the original public callback.
 RPReagentAgentGUI.PopulateRecipeList({{name="Silverleaf Tonic",id=1,isLearned=true,
     expansion="Classic",reagents={}}},"Alchemy")
-local seen=false
+local recipeRow
 for _, frame in ipairs(frames) do
     if frame.recipeID==1 then
-        seen=true
+        recipeRow=frame
         assert(frame.label:GetText()=="Silverleaf Tonic")
         frame.checkbox:SetChecked(true)
         frame.quantityBox:SetText("3")
     end
 end
-assert(seen)
+assert(recipeRow)
 RPReagentAgentGUI.TriggerReagentCheck()
 assert(type(result)=="table" and result[1].id==1 and result[1].quantity==3)
-log("All layer tests passed: TOC, theme, widgets, minimap, view routing, recipe selection and tracker queries.")
+-- Display changes invalidate actual glyph caches, including hidden pages,
+-- dropdown menus, dynamic recipe rows, and their editable quantity fields.
+local watcher, mainTitle, settingsTitle, helpTitle
+for _, frame in ipairs(frames) do
+    if frame.events and frame.events.DISPLAY_SIZE_CHANGED and frame.events.UI_SCALE_CHANGED then watcher=frame end
+    for _, region in ipairs(frame.regions) do
+        if region.text==Theme.MarkupText("@{Accent}@RP Reagent Agent|r") then mainTitle=region end
+        if region.text=="RPReagentAgent" then settingsTitle=region end
+        if region.text=="How to Use RPReagentAgent" then helpTitle=region end
+    end
+end
+assert(watcher and mainTitle and settingsTitle and helpTitle)
+local templateButton=CreateFrame("Button",nil,settings)
+local templateFont=object("FontString",nil,nil,true)
+templateFont:SetFont(Theme.Font,13,"OUTLINE")
+templateButton.GetFontString=function() return templateFont end
+local unrelated=UIParent:CreateFontString()
+unrelated:SetFont(Theme.Font,12,"")
+local slider=RPReagentAgentGUI.scaleSlider
+slider:SetValue(1.25)
+slider.scripts.OnValueChanged(slider,1.25)
+flushDisplayTimers()
+assert(main.scale==1.25 and RPReagentAgentTrackerDB.scale==1.25)
+main:Hide()
+settings:Hide()
+local originalPoint, originalWidth, originalHeight=main.point,main.width,main.height
+local editBox=recipeRow.quantityBox
+local watchedFonts={mainTitle,settingsTitle,helpTitle,recipeRow.label,editBox,templateFont,professions.selectedText}
+local baseline={}
+for i,font in ipairs(watchedFonts) do
+    local file,size,flags=font:GetFont()
+    baseline[i]={file,size,flags,font:GetText(),font.textColor,font.fontChanges}
+end
+local function assertRefresh(previous)
+    for i,font in ipairs(watchedFonts) do
+        assert(font.glyphScale==displayScale,"stale font: "..i)
+        local file,size,flags=font:GetFont()
+        local expected=baseline[i]
+        assert(file==expected[1] and size==expected[2] and flags==expected[3],"font definition changed: "..i)
+        assert(font:GetText()==expected[4] and font.textColor==expected[5],"font text/color changed: "..i)
+        assert(font.fontChanges==previous[i]+2,"font not refreshed exactly once: "..i)
+    end
+    assert(main.point==originalPoint and main.width==originalWidth and main.height==originalHeight)
+    assert(not main:IsShown() and not settings:IsShown())
+    assert(main.scale==1.25 and RPReagentAgentTrackerDB.scale==1.25 and slider:GetValue()==1.25)
+    assert(unrelated.glyphScale==1,"unrelated UI font was modified")
+end
+for _,event in ipairs({"DISPLAY_SIZE_CHANGED","UI_SCALE_CHANGED"}) do
+    local previous={}
+    for i,font in ipairs(watchedFonts) do previous[i]=font.fontChanges end
+    displayScale=displayScale+0.2
+    watcher.scripts.OnEvent(watcher,event)
+    watcher.scripts.OnEvent(watcher,"UI_SCALE_CHANGED")
+    assert(#displayTimers==1,"display events not coalesced")
+    assert(mainTitle.glyphScale~=displayScale,"font refresh was not deferred")
+    flushDisplayTimers()
+    assertRefresh(previous)
+end
+log("PASS display/UI-scale changes refresh hidden windows and recipe edit fields without altering settings.")
+log("All layer tests passed: TOC, theme, widgets, typography, minimap, view routing, recipe selection and tracker queries.")

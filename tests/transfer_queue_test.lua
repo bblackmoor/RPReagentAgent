@@ -10,6 +10,7 @@ local c = assert(core:find("function RPReagentAgent:ScanRecipes()", b, true))
 assert(loadstring(core:sub(1, a-1) .. core:sub(b,c-1)))()
 local Agent = RPReagentAgent
 local now, timers, bags, capacities, cursor, open, accessible, eventHandler, messages, attempts, accepted, clearCount, failAfter, failMode, delay, accountBoundLinks, untilEquipLinks
+local reagentFlags, reagentRejections, attemptBags, bagFamilies
 local function schedule(dt, cb)
     local timer = {at=now+dt, callback=cb}
     function timer:Cancel() self.cancelled=true end
@@ -32,13 +33,14 @@ local function advance(untilTime)
     now=untilTime
 end
 local function reset()
-    now=0; timers={}; bags={[5]={},[6]={},[12]={},[13]={},[0]={}}
+    now=0; timers={}; bags={[5]={},[6]={},[12]={},[13]={},[0]={},[1]={},[2]={},[3]={},[4]={}}
     capacities={[5]=100,[0]=100,[6]=98,[12]=98,[13]=98}
     cursor=nil; open=true; accessible=true; messages={}; attempts={}; accepted=0; clearCount=0
     failAfter=math.huge; failMode="error"; delay=0.2
     RPReagentAgentTrackerDB={}
     RPReagentAgentDB={}
     accountBoundLinks={}; untilEquipLinks={}
+    reagentFlags={}; reagentRejections={}; attemptBags={}; bagFamilies={}
 end
 local function stack(id,count)
     return {itemID=id,stackCount=count,hyperlink="item:"..id,isLocked=false}
@@ -54,14 +56,17 @@ function CreateFrame()
     return {RegisterEvent=function() end,SetScript=function(_,name,fn) if name=="OnEvent" then eventHandler=fn end end}
 end
 BankFrame={IsShown=function() return open end}
-Enum={BankType={Account=2,Character=0},BagIndex={CharacterBankTab_1=6,AccountBankTab_1=12,AccountBankTab_2=13}}
+Enum={BankType={Account=2,Character=0},BagIndex={ReagentBag=5,CharacterBankTab_1=6,AccountBankTab_1=12,AccountBankTab_2=13}}
 C_Bank={CanUseBank=function(bank) return bank==0 or accessible end,FetchPurchasedBankTabIDs=function(bank) return bank==0 and {6} or {12,13} end}
 C_Timer={NewTimer=schedule}
 C_Item={
-    GetItemInfo=function(id) return "Reagent"..id,nil,nil,nil,nil,"Trade Goods","Herb",1000,"",nil,nil,7,9 end,
+    GetItemInfo=function(id)
+        id=tonumber(tostring(id):match("item:(%d+)")) or id
+        return "Reagent"..id,nil,nil,nil,nil,"Trade Goods","Herb",1000,"",nil,nil,7,9,nil,nil,nil,reagentFlags[id]
+    end,
     GetItemCount=function(id)
         local n=0
-        for _,bag in ipairs({0,5}) do for _,s in pairs(bags[bag]) do if s.itemID==id then n=n+s.stackCount end end end
+        for bag=0,5 do for _,s in pairs(bags[bag]) do if s.itemID==id then n=n+s.stackCount end end end
         return n
     end
 }
@@ -71,6 +76,7 @@ C_Item.IsBound=function(loc) return bags[loc.bag][loc.slot].apiBound or false en
 C_Item.IsBoundToAccountUntilEquip=function(loc) return bags[loc.bag][loc.slot].untilEquip or false end
 C_Item.IsItemBindToAccount=function(link) return accountBoundLinks[link] or false end
 C_Item.IsItemBindToAccountUntilEquip=function(link) return untilEquipLinks[link] or false end
+ERR_REAGENTBAG_ITEM_TYPE="Localized reagent bag refusal"
 ITEM_ACCOUNTBOUND="Localized Warbound"
 ITEM_ACCOUNTBOUND_UNTIL_EQUIP="Localized Warbound until equipped"
 C_TooltipInfo={GetBagItem=function(bag,slot)
@@ -80,7 +86,12 @@ end}
 C_Container={
     GetContainerItemInfo=function(bag,slot) return bags[bag] and bags[bag][slot] end,
     GetContainerItemID=function(bag,slot) local i=bags[bag] and bags[bag][slot]; return i and i.itemID end,
-    GetContainerNumSlots=function(bag) return capacities[bag] or 0 end
+    GetContainerNumSlots=function(bag) return capacities[bag] or 0 end,
+    GetContainerNumFreeSlots=function(bag)
+        local n=capacities[bag] or 0
+        for _ in pairs(bags[bag] or {}) do n=n-1 end
+        return n,bagFamilies[bag] or 0
+    end
 }
 local function pick(bag,slot,amount)
     assert(not cursor,"unexpected existing cursor")
@@ -95,6 +106,18 @@ function C_Container.PickupContainerItem(bag,slot)
     assert(not bags[bag][slot],"overwriting destination")
     local move=cursor
     attempts[#attempts+1]=now
+    attemptBags[#attemptBags+1]=bag
+    if bag==5 and reagentRejections[move.id] then
+        if reagentRejections[move.id]=="released" then
+            -- Ambiguous outcome: the cursor disappeared. Do not attempt another move.
+            bags[move.bag][move.slot].isLocked=false
+            cursor=nil
+        end
+        local message=reagentRejections[move.id]=="english" and
+            "Only Reagents can be placed in Reagent Bags." or ERR_REAGENTBAG_ITEM_TYPE
+        eventHandler(nil,"UI_ERROR_MESSAGE",0,message)
+        return
+    end
     if accepted>=failAfter then
         if failMode=="error" then eventHandler(nil,"UI_ERROR_MESSAGE",0,"Internal Bag Error")
         elseif failMode=="silent" then
@@ -230,4 +253,60 @@ test("recipe withdrawal remains unaffected by general binding filter",function()
     advance(20)
     assert(accepted==1)
 end)
-log("All 17 transfer queue tests passed.")
+test("known non-crafting trade goods bypass the reagent bag",function()
+    bags[12][1]=stack(555,5); reagentFlags[555]=false
+    Agent:WithdrawReagents({},"Alchemy",{},"Warbank"); advance(20)
+    assert(accepted==1 and #attempts==1 and attemptBags[1]==0 and bags[0][1].itemID==555)
+    result("1/1 stacks confirmed (5 items)")
+end)
+test("crafting reagents still prefer the reagent bag",function()
+    bags[12][1]=stack(555,5); reagentFlags[555]=true
+    Agent:WithdrawReagents({},"Alchemy",{},"Warbank"); advance(20)
+    assert(accepted==1 and #attempts==1 and attemptBags[1]==5 and bags[5][1].itemID==555)
+end)
+test("full reagent bag falls back to the first normal bag",function()
+    bags[12][1]=stack(555,5); reagentFlags[555]=true
+    capacities[5]=1; bags[5][1]=stack(1,1)
+    Agent:WithdrawReagents({},"Alchemy",{},"Warbank"); advance(20)
+    assert(accepted==1 and #attempts==1 and attemptBags[1]==0)
+end)
+test("explicit reagent bag refusal falls back once and remembers the rejected item",function()
+    bags[12][1]=stack(555,5); bags[12][2]=stack(555,7)
+    reagentFlags[555]=true; reagentRejections[555]=true
+    Agent:WithdrawReagents({},"Alchemy",{},"Warbank"); advance(20)
+    assert(accepted==2 and #attempts==3 and clearCount==0)
+    assert(attemptBags[1]==5 and attemptBags[2]==0 and attemptBags[3]==0)
+    assert(not bags[12][1] and not bags[12][2] and bags[0][1].stackCount==7 and bags[0][2].stackCount==5)
+    assert(attempts[3]-attempts[2]>=0.499)
+    result("2/2 stacks confirmed (12 items)")
+end)
+test("recipe split withdrawal falls back to a normal bag and skips specialty bags",function()
+    bags[12][1]=stack(555,20); reagentRejections[555]="english"
+    capacities[0]=1; bags[0][1]=stack(1,1)
+    capacities[1]=10; bagFamilies[1]=32; capacities[2]=10
+    Agent:WithdrawExactRecipeAmounts({{reagents={{itemID=555,quantity=7}}}}); advance(20)
+    assert(accepted==1 and #attempts==2 and attemptBags[1]==5 and attemptBags[2]==2)
+    assert(bags[12][1].stackCount==13 and bags[2][1].stackCount==7 and clearCount==0)
+    result("1/1 stacks confirmed (7 items)")
+end)
+test("reagent rejection with no normal bag space returns cursor to source",function()
+    bags[12][1]=stack(555,5); reagentRejections[555]=true
+    capacities[0]=1; bags[0][1]=stack(1,1)
+    Agent:WithdrawReagents({},"Alchemy",{},"Warbank"); advance(20)
+    assert(accepted==0 and #attempts==1 and clearCount==1 and not cursor)
+    assert(bags[12][1].stackCount==5 and not bags[12][1].isLocked)
+    result("no eligible empty destination slot")
+end)
+test("reagent refusal without the original cursor is not retried",function()
+    bags[12][1]=stack(555,5); reagentRejections[555]="released"
+    Agent:WithdrawReagents({},"Alchemy",{},"Warbank"); advance(20)
+    assert(accepted==0 and #attempts==1 and clearCount==0 and bags[12][1].stackCount==5)
+    result("0/1 stacks confirmed"); result(ERR_REAGENTBAG_ITEM_TYPE)
+end)
+test("other errors while placing into reagent bag still stop immediately",function()
+    bags[12][1]=stack(555,5); failAfter=0
+    Agent:WithdrawReagents({},"Alchemy",{},"Warbank"); advance(20)
+    assert(accepted==0 and #attempts==1 and attemptBags[1]==5 and clearCount==1)
+    result("Internal Bag Error")
+end)
+log("All 25 transfer queue tests passed.")

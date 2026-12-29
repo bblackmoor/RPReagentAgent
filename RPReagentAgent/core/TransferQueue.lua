@@ -1,4 +1,4 @@
--- One in-flight bank transfer at a time. Never retry a rejected transaction.
+-- One in-flight bank transfer at a time. Never retry an unconfirmed transaction.
 local Agent = RPReagentAgent
 local Q = {}
 Agent.TransferQueue = Q
@@ -94,12 +94,48 @@ local function ready(job, task)
     if not usable(task.bag) then stop(job, "source bank unavailable"); return false end
     return true
 end
-local function findDestination(job, task)
+local function isReagentBag(bag)
+    return bag == (Enum.BagIndex.ReagentBag or 5)
+end
+local function isPlayerBagSlot(bag)
+    return bag >= 0 and bag <= 4
+end
+local function isNormalPlayerBag(bag)
+    if not isPlayerBagSlot(bag) then return false end
+    -- A specialty bag in a normal inventory slot is not a general-purpose bag.
+    if C_Container.GetContainerNumFreeSlots then
+        local _, family = C_Container.GetContainerNumFreeSlots(bag)
+        if family and family ~= 0 then return false end
+    end
+    return true
+end
+local function reagentKey(task)
+    return task.link or task.id
+end
+local function reagentBagAllowed(job, task)
+    if job.rejectedReagentItems[reagentKey(task)] then return false end
+    -- GetItemInfo's isCraftingReagent flag is stricter than the addon's
+    -- general trade-goods filter. If item data is unavailable, let the game
+    -- decide; only an explicit reagent-bag rejection can trigger the fallback.
+    if C_Item and C_Item.GetItemInfo then
+        return select(17, C_Item.GetItemInfo(task.link or task.id)) ~= false
+    end
+    return true
+end
+local function reagentBagError(message)
+    return type(message) == "string" and
+        (message == ERR_REAGENTBAG_ITEM_TYPE or
+         message:lower():gsub("%.$", "") == "only reagents can be placed in reagent bags")
+end
+local function findDestination(job, task, normalOnly)
     local unavailable = false
     local location = ItemLocation and ItemLocation:CreateFromBagAndSlot(task.bag, task.slot)
     for _, bag in ipairs(job.destinations) do
-        if not usable(bag) then unavailable = true
-        else
+        local eligible = (not normalOnly or isNormalPlayerBag(bag)) and
+            (not isPlayerBagSlot(bag) or isNormalPlayerBag(bag)) and
+            (not isReagentBag(bag) or reagentBagAllowed(job, task))
+        if eligible and not usable(bag) then unavailable = true
+        elseif eligible then
             local bank = bankTypeForBag(bag)
             local allowed = not bank or not location or not C_Bank.IsItemAllowedInBankType or C_Bank.IsItemAllowedInBankType(bank, location)
             if allowed then
@@ -112,6 +148,11 @@ local function findDestination(job, task)
         end
     end
     return nil, unavailable and "destination bank unavailable" or "no eligible empty destination slot"
+end
+local function place(job, bag, slot)
+    job.placing = true
+    C_Container.PickupContainerItem(bag, slot)
+    job.placing = false
 end
 local step
 local function confirm(job)
@@ -159,7 +200,25 @@ step = function(job)
         C_Container.PickupContainerItem(task.bag, task.slot)
     end
     if not job.error and cursorItem(task.id) and Agent:IsBankOpen() and usable(bag) then
-        C_Container.PickupContainerItem(bag, slot)
+        place(job, bag, slot)
+        -- The client explicitly refused this destination and the original
+        -- item is still on our cursor. No move is in flight, so we may choose
+        -- one normal bag without picking up/splitting the source a second time.
+        if job.reagentRejected and cursorItem(task.id) and
+           not info(bag, slot) and not C_Container.GetContainerItemID(bag, slot) and
+           Agent:IsBankOpen() and usable(task.bag) and
+           not (InCombatLockdown and InCombatLockdown()) then
+            job.rejectedReagentItems[reagentKey(task)] = true
+            local fallbackBag, fallbackSlot = findDestination(job, task, true)
+            if fallbackBag then
+                job.error, job.reagentRejected = nil, false
+                job.pending.bag, job.pending.slot = fallbackBag, fallbackSlot
+                job.pending.started = GetTime()
+                place(job, fallbackBag, fallbackSlot)
+            else
+                job.error = "reagent bag rejected item; " .. fallbackSlot
+            end
+        end
     end
     -- Return only our own cursor item if placement failed. Do not clear unrelated items.
     if cursorItem(task.id) then
@@ -176,14 +235,15 @@ function Agent:StartTransfer(label, tasks, destinations)
     if not self:IsBankOpen() then say("Open the bank first."); return false end
     if #tasks == 0 then say("No matching reagent stacks found."); return false end
     if #destinations == 0 then say("No accessible destination bank tabs."); return false end
-    local job = {label = label, tasks = tasks, destinations = destinations, completed = 0, units = 0}
+    local job = {label = label, tasks = tasks, destinations = destinations, completed = 0, units = 0,
+        rejectedReagentItems = {}}
     Q.active = job
     say(label .. ": " .. #tasks .. " stacks queued.")
     progress(job)
     step(job)
     return true
 end
--- A bank/UI error is a stop signal, not permission to retry.
+-- A bank/UI error stops the queue, except a definitive reagent-bag placement refusal.
 local events = CreateFrame("Frame")
 events:RegisterEvent("BANKFRAME_CLOSED")
 events:RegisterEvent("UI_ERROR_MESSAGE")
@@ -194,5 +254,15 @@ events:SetScript("OnEvent", function(_, event, _, message)
     local reason = event == "BANKFRAME_CLOSED" and "bank closed" or
                    event == "PLAYER_REGEN_DISABLED" and "combat started" or
                    tostring(message or "game returned an error")
-    if job.issuing then job.error = reason else stop(job, reason) end
+    if job.issuing then
+        local rejected = event == "UI_ERROR_MESSAGE" and job.placing and job.pending and
+            isReagentBag(job.pending.bag) and reagentBagError(message)
+        -- Never replace a different (possibly more serious) error with a bag-type refusal.
+        if not job.error or not rejected then
+            job.error = reason
+            job.reagentRejected = rejected
+        end
+    else
+        stop(job, reason)
+    end
 end)
