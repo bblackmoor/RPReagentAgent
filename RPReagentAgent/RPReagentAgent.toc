@@ -2,7 +2,7 @@
 ## Title: RP Reagent Agent
 ## Notes: Manage reagents in bank and warbank with expansion and trade goods filtering
 ## Author: bblackmoor; original by Lil_Shorty
-## Version: 0.1.15
+## Version: 0.1.16
 ## IconTexture: Interface\AddOns\RPReagentAgent\media\icon
 ## SavedVariables: RPReagentAgentTrackerDB
 ## SavedVariablesPerCharacter: RPReagentAgentDB
