@@ -183,6 +183,21 @@ assert(Controller.GetMinimapPosition().x < 0)
 Controller.SaveMinimapPosition(3,4)
 assert(Controller.GetMinimapPosition().x==3 and RPReagentAgentTrackerDB.minimapButton.y==4)
 
+-- The transfer profession dropdown resolves the saved "All" key to its label.
+local professions
+for _, frame in ipairs(frames) do
+    if frame.options and frame.options[1] and frame.options[1].text=="All Professions" then
+        professions=frame
+        break
+    end
+end
+assert(professions and professions.selectedText:GetText()=="All Professions")
+assert(not RPReagentAgentDB.selectedProfession)
+professions.scrollChild.children[2].scripts.OnClick(professions.scrollChild.children[2])
+assert(professions.selectedText:GetText()=="Alchemy" and RPReagentAgentDB.selectedProfession=="Alchemy")
+professions.scrollChild.children[1].scripts.OnClick(professions.scrollChild.children[1])
+assert(professions.selectedText:GetText()=="All Professions" and RPReagentAgentDB.selectedProfession=="All")
+
 -- Shared widget appearance and a callback independent of application state.
 assert(Theme.MarkupText("@{Accent}@Example|r")=="|cFFFFD100Example|r")
 assert(Theme.Font=="Fonts\\FRIZQT__.TTF")

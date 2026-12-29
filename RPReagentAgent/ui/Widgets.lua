@@ -116,7 +116,15 @@ function Widgets.CreateModernDropdown(parent, label, options, defaultValue, onSe
     selectedText:SetPoint("RIGHT", dropdown, "RIGHT", -30, 0)
     selectedText:SetJustifyH("LEFT")
     selectedText:SetWordWrap(false)
-    selectedText:SetText(defaultValue)
+    -- Saved filter keys can differ from their user-facing option labels.
+    local defaultText = defaultValue
+    for _, option in ipairs(options) do
+        if option.value == defaultValue then
+            defaultText = option.text
+            break
+        end
+    end
+    selectedText:SetText(defaultText)
     selectedText:SetFont(Theme.Font, Theme.Sizes.Body)
 
     local arrow = dropdown:CreateTexture(nil, "OVERLAY")
