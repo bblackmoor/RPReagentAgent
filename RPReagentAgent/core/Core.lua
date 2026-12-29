@@ -359,7 +359,7 @@ function RPReagentAgent:IsBankOpen()
     return BankFrame and BankFrame:IsShown()
 end
 
-SLASH_RPREAGENTAGENT1 = "/rpa"
+SLASH_RPREAGENTAGENT1 = "/rpra"
 SLASH_RPREAGENTAGENT2 = "/rpreagentagent"
 SlashCmdList["RPREAGENTAGENT"] = function(msg)
     local command, arg1, arg2 = strsplit(" ", msg)
@@ -1082,7 +1082,7 @@ end
 
 -- Slash command for macro support
 SLASH_RPREAGENTAGENT1 = "/rpreagentagent"
-SLASH_RPREAGENTAGENT2 = "/rpa"
+SLASH_RPREAGENTAGENT2 = "/rpra"
 SlashCmdList["RPREAGENTAGENT"] = function(msg)
     local cmd, arg1 = msg:match("^(%S*)%s*(.-)$")
 
@@ -1122,16 +1122,16 @@ SlashCmdList["RPREAGENTAGENT"] = function(msg)
             print("  /rpreagentagent check - Check reagents for selected recipes")
             print("  /rpreagentagent selected - Show saved selected recipes")
             print("  /rpreagentagent clear - Clear saved selected recipes")
-            print("  /rpa check - Short form")
-            print("  /rpa cancel - Stop the transfer queue")
-            print("  /rpa interval 500-5000 - Set transfer pacing (ms)")
+            print("  /rpra check - Short form")
+            print("  /rpra cancel - Stop the transfer queue")
+            print("  /rpra interval 500-5000 - Set transfer pacing (ms)")
         end
     else
         print("|cFFFF0000RPReagentAgent:|r Unknown command. Use /rpreagentagent help")
     end
 end
 
-print("|cFF00FF00RPReagentAgent|r loaded! Type /rpa to open the manager.")
+print("|cFF00FF00RPReagentAgent|r loaded! Type /rpra to open the manager.")
 
 -- ========== AUTOMATIC TRACKING ==========
 -- Throttling to prevent excessive scans

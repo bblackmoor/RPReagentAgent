@@ -51,7 +51,7 @@ end
 function Agent:SetTransferInterval(ms)
     ms = tonumber(ms)
     if not ms or ms < 500 or ms > 5000 or ms ~= math.floor(ms) then
-        say("Use /rpa interval 500-5000 (milliseconds).")
+        say("Use /rpra interval 500-5000 (milliseconds).")
         return
     end
     RPReagentAgentTrackerDB = RPReagentAgentTrackerDB or {}

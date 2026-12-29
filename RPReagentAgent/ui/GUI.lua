@@ -1009,7 +1009,7 @@ checkReagentsButton:SetScript("OnEnter", function(self)
     GameTooltip:AddLine(" ")
     GameTooltip:AddLine("Macro Support:", 0, 1, 0.5)
     GameTooltip:AddLine("Create a macro with: /rpreagentagent check", 1, 0.82, 0, true)
-    GameTooltip:AddLine("Or use: /rpa check", 1, 0.82, 0, true)
+    GameTooltip:AddLine("Or use: /rpra check", 1, 0.82, 0, true)
     GameTooltip:Show()
 end)
 
@@ -2374,7 +2374,7 @@ helpText:SetText(Theme.MarkupText([[@{Success}@Inventory Tab:|r
 • /rpreagentagent check - Check reagents for selected recipes
 • /rpreagentagent selected - Show saved selected recipes
 • /rpreagentagent clear - Clear saved selected recipes
-• /rpa check - Short form for check command
+• /rpra check - Short form for check command
 
 @{Success}@Macro Support:|r
 Create a macro with: /rpreagentagent check

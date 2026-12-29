@@ -18,7 +18,7 @@ A World of Warcraft Retail reagent-management addon forked from [ReagentBankMana
 
 Extract the installable ZIP from a GitHub Actions build or GitHub release into Retail Interface/AddOns. You can also run `python scripts/validate_release.py --package` locally. Disable the original ReagentBankManager addon before using the fork. The fork uses separate SavedVariables; existing settings and cached recipes are not automatically imported.
 
-Open with `/rpa` or `/rpreagentagent`. Click Deposit Reagents or Withdraw Reagents as usual. Click Cancel during a transfer or use `/rpa cancel`. Use `/rpa interval 500-5000` to configure the minimum post-confirmation delay in milliseconds (default 500).
+Open with `/rpra` or `/rpreagentagent`. Click Deposit Reagents or Withdraw Reagents as usual. Click Cancel during a transfer or use `/rpra cancel`. Use `/rpra interval 500-5000` to configure the minimum post-confirmation delay in milliseconds (default 500).
 
 ## Development
 

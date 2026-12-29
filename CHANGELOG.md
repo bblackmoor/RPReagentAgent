@@ -1,5 +1,12 @@
 # RP Reagent Agent Changelog
 
+## 0.1.15 — 2026-12-29
+
+- Update `README.md`.
+- Update `RPReagentAgent/core/Core.lua`.
+- Update `RPReagentAgent/core/TransferQueue.lua`.
+- Update `RPReagentAgent/ui/GUI.lua`.
+
 ## 0.1.14 — 2026-12-29
 
 - Update `README.md`.
